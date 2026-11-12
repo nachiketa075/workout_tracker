@@ -127,6 +127,11 @@ class WorkoutSession {
   bool hasExercise(String exerciseName) =>
       (exerciseSets[exerciseName]?.isNotEmpty ?? false);
 
+  /// Session id used when a workout scheduled on [weekday] is completed on
+  /// [date] (e.g. `session-2026-11-12-4`).
+  static String sessionIdFor(DateTime date, int weekday) =>
+      'session-${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}-$weekday';
+
   static String buildDayIdentifier({
     required int weekday,
     required String workoutName,

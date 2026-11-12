@@ -142,7 +142,7 @@ class _TodayScreenState extends State<TodayScreen> {
   }
 
   String _sessionKeyForDate(DateTime date, int weekday) =>
-      'session-${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}-$weekday';
+      WorkoutSession.sessionIdFor(date, weekday);
 
   void _onCompleteWorkout(DailyWorkout workout, DateTime date) {
     final Map<String, List<WorkoutSet>> exerciseSets = {};

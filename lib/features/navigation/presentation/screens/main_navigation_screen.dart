@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../demo/data/demo_data_service.dart';
 import '../../../history/presentation/screens/history_screen.dart';
 import '../../../progress/presentation/screens/progress_screen.dart';
 import '../../../settings/presentation/screens/settings_screen.dart';
@@ -35,9 +36,20 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _screens,
+      // Tabs stay alive in the IndexedStack, so rebuild them from scratch
+      // whenever app data is replaced (e.g. sample data loaded in Settings).
+      body: ValueListenableBuilder<int>(
+        valueListenable: DemoDataService.instance.dataVersion,
+        builder: (context, version, _) => IndexedStack(
+          index: _currentIndex,
+          children: [
+            for (var i = 0; i < _screens.length; i++)
+              KeyedSubtree(
+                key: ValueKey('tab-$i-data-$version'),
+                child: _screens[i],
+              ),
+          ],
+        ),
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
