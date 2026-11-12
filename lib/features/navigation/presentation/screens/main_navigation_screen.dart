@@ -19,12 +19,19 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
 
-  static const List<Widget> _screens = [
-    TodayScreen(),
-    HistoryScreen(),
-    ProgressScreen(),
-    SettingsScreen(),
-  ];
+  // Fresh (non-const) instances so every rebuild — e.g. switching tabs after
+  // completing a workout — re-runs each tab's build with current data.
+  // Deliberately not const: identical const widgets would skip rebuilding.
+  List<Widget> get _screens => [
+        // ignore: prefer_const_constructors
+        TodayScreen(),
+        // ignore: prefer_const_constructors
+        HistoryScreen(),
+        // ignore: prefer_const_constructors
+        ProgressScreen(),
+        // ignore: prefer_const_constructors
+        SettingsScreen(),
+      ];
 
   void _onDestinationSelected(int index) {
     if (index == _currentIndex) return;

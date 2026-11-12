@@ -41,6 +41,35 @@ class Achievement {
   final String previousBest;
   final String sourceSessionId;
 
+  /// Serializes this achievement for local storage.
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'exerciseId': exerciseId,
+        'exerciseName': exerciseName,
+        'type': type.name,
+        'weightKg': weightKg,
+        'reps': reps,
+        'volume': volume,
+        'date': date.toIso8601String(),
+        'previousBest': previousBest,
+        'sourceSessionId': sourceSessionId,
+      };
+
+  /// Restores an achievement previously stored with [toJson].
+  factory Achievement.fromJson(Map<String, dynamic> json) => Achievement(
+        id: json['id'] as String,
+        exerciseId: json['exerciseId'] as String,
+        exerciseName: json['exerciseName'] as String,
+        type: AchievementType.values.asNameMap()[json['type']] ??
+            AchievementType.weightPR,
+        weightKg: (json['weightKg'] as num).toDouble(),
+        reps: (json['reps'] as num).toInt(),
+        volume: (json['volume'] as num).toDouble(),
+        date: DateTime.parse(json['date'] as String),
+        previousBest: json['previousBest'] as String? ?? '',
+        sourceSessionId: json['sourceSessionId'] as String? ?? '',
+      );
+
   /// Canonical lowercase exercise identifier derived from [exerciseName].
   static String canonicalExerciseId(String exerciseName) =>
       exerciseName.trim().toLowerCase();

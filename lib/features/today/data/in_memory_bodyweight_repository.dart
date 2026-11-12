@@ -1,3 +1,4 @@
+import '../../../core/persistence/app_data_changes.dart';
 import '../domain/models/bodyweight_entry.dart';
 
 /// In-memory repository for storing and managing daily bodyweight check-ins.
@@ -24,6 +25,13 @@ class InMemoryBodyweightRepository {
     return _store[_dateKey(date)]?.weightKg;
   }
 
+  /// All recorded bodyweight entries, oldest first.
+  List<BodyweightEntry> getAllEntries() {
+    final entries = _store.values.toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+    return List.unmodifiable(entries);
+  }
+
   /// Records or updates the bodyweight for [date].
   /// If [weightKg] is null or <= 0, any entry for [date] is cleared.
   void setBodyweight(DateTime date, double? weightKg) {
@@ -36,10 +44,12 @@ class InMemoryBodyweightRepository {
         weightKg: weightKg,
       );
     }
+    AppDataChanges.notify();
   }
 
   /// Clears all in-memory bodyweight entries (used in tests or fresh resets).
   void clear() {
     _store.clear();
+    AppDataChanges.notify();
   }
 }

@@ -198,7 +198,7 @@ class _SampleDataCard extends StatelessWidget {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          'Loaded $count sample workouts. Open Today and tap an exercise to see them.',
+          'Loaded $count sample workouts. Open History or Today to see them.',
         ),
         duration: const Duration(seconds: 3),
       ),
@@ -242,7 +242,7 @@ class _SampleDataCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Fills past-workout comparisons, progress charts, personal records and suggestions with realistic sample training. Data is kept only while the app is open.',
+            'Fills history, progress charts, personal records and suggestions with realistic sample training. This replaces everything currently saved in the app.',
             style: AppTypography.bodySmall.copyWith(
               color: AppColors.textMuted,
             ),

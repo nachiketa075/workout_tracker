@@ -1,12 +1,13 @@
 import 'package:flutter/foundation.dart';
 
-/// Global in-memory theme setting notifier.
+import '../persistence/app_data_changes.dart';
+
+/// Global theme setting notifier.
 ///
 /// Manages the Black & White theme toggle. When [isBlackAndWhite] is true,
 /// the app uses a pure grayscale palette. When false, the existing
-/// purple/blue accent dark theme is used.
-///
-/// Persistence can be added later; for now this is purely in-memory.
+/// purple/blue accent dark theme is used. Changes are reported through
+/// [AppDataChanges] so the choice is saved to local storage.
 class ThemeNotifier extends ChangeNotifier {
   ThemeNotifier._();
   static final ThemeNotifier instance = ThemeNotifier._();
@@ -21,6 +22,7 @@ class ThemeNotifier extends ChangeNotifier {
     if (_isBlackAndWhite == value) return;
     _isBlackAndWhite = value;
     notifyListeners();
+    AppDataChanges.notify();
   }
 
   /// Convenience toggle.

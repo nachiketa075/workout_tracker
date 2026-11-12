@@ -1,3 +1,4 @@
+import '../../../core/persistence/app_data_changes.dart';
 import '../domain/models/achievement.dart';
 import 'achievement_repository.dart';
 
@@ -25,6 +26,7 @@ class InMemoryAchievementRepository implements AchievementRepository {
     );
     if (!alreadyExists) {
       _achievements.add(achievement);
+      AppDataChanges.notify();
     }
   }
 
@@ -80,5 +82,6 @@ class InMemoryAchievementRepository implements AchievementRepository {
   @override
   void clear() {
     _achievements.clear();
+    AppDataChanges.notify();
   }
 }

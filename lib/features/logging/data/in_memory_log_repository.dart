@@ -1,7 +1,9 @@
+import '../../../core/persistence/app_data_changes.dart';
 import '../domain/models/workout_set.dart';
 
-/// Pure in-memory repository for storing and managing workout sets during the session.
-/// No backend, database, or persistent storage.
+/// In-memory repository for storing and managing workout sets during the
+/// session. Changes are reported through [AppDataChanges] so the persistence
+/// layer can write them to local storage.
 class InMemoryLogRepository {
   InMemoryLogRepository._();
   static final InMemoryLogRepository instance = InMemoryLogRepository._();
@@ -13,10 +15,17 @@ class InMemoryLogRepository {
     return List.unmodifiable(_store[exerciseName] ?? const []);
   }
 
+  /// Snapshot of every exercise's currently logged sets.
+  Map<String, List<WorkoutSet>> getAllSets() => {
+        for (final entry in _store.entries)
+          if (entry.value.isNotEmpty) entry.key: List.unmodifiable(entry.value),
+      };
+
   /// Appends a new set to the exercise's log.
   void addSet(String exerciseName, WorkoutSet set) {
     final list = _store.putIfAbsent(exerciseName, () => []);
     list.add(set);
+    AppDataChanges.notify();
   }
 
   /// Updates an existing set for an exercise.
@@ -26,6 +35,7 @@ class InMemoryLogRepository {
       final index = list.indexWhere((s) => s.id == updatedSet.id);
       if (index != -1) {
         list[index] = updatedSet;
+        AppDataChanges.notify();
       }
     }
   }
@@ -35,11 +45,13 @@ class InMemoryLogRepository {
     final list = _store[exerciseName];
     if (list != null) {
       list.removeWhere((s) => s.id == setId);
+      AppDataChanges.notify();
     }
   }
 
   /// Clears all in-memory data (used in tests or fresh resets).
   void clear() {
     _store.clear();
+    AppDataChanges.notify();
   }
 }

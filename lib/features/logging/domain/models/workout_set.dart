@@ -61,6 +61,26 @@ class WorkoutSet {
     return null;
   }
 
+  /// Serializes this set for local storage.
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'weightKg': weightKg,
+        'reps': reps,
+        'easyReps': easyReps,
+        'mediumReps': mediumReps,
+        'hardReps': hardReps,
+      };
+
+  /// Restores a set previously stored with [toJson].
+  factory WorkoutSet.fromJson(Map<String, dynamic> json) => WorkoutSet(
+        id: json['id'] as String,
+        weightKg: (json['weightKg'] as num).toDouble(),
+        reps: (json['reps'] as num).toInt(),
+        easyReps: (json['easyReps'] as num?)?.toInt() ?? 0,
+        mediumReps: (json['mediumReps'] as num?)?.toInt() ?? 0,
+        hardReps: (json['hardReps'] as num?)?.toInt() ?? 0,
+      );
+
   WorkoutSet copyWith({
     String? id,
     double? weightKg,
