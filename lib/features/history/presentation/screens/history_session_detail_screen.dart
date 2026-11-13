@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/mobile_page_container.dart';
+import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_card.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/status_chip.dart';
@@ -10,16 +12,15 @@ import '../../../achievements/data/in_memory_achievement_repository.dart';
 import '../../../achievements/domain/models/achievement.dart';
 import '../../../logging/domain/models/workout_set.dart';
 import '../../../today/data/in_memory_bodyweight_repository.dart';
+import '../../../workouts/data/in_memory_workout_session_repository.dart';
 import '../../../workouts/domain/models/workout_session.dart';
+import 'compare_sessions_screen.dart';
 import 'history_screen.dart' show HistoryFormats;
 
 /// Read-only breakdown of a completed [WorkoutSession]: every exercise with
 /// its sets, plus the personal records earned in that session.
 class HistorySessionDetailScreen extends StatelessWidget {
-  const HistorySessionDetailScreen({
-    super.key,
-    required this.session,
-  });
+  const HistorySessionDetailScreen({super.key, required this.session});
 
   final WorkoutSession session;
 
@@ -28,8 +29,19 @@ class HistorySessionDetailScreen extends StatelessWidget {
     final records = session.exerciseRecords;
     final prs = InMemoryAchievementRepository.instance
         .getAchievementsForSession(session.id);
-    final bodyweight =
-        InMemoryBodyweightRepository.instance.getWeightForDate(session.date);
+    final bodyweight = InMemoryBodyweightRepository.instance.getWeightForDate(
+      session.date,
+    );
+    // Earlier sessions of the same routine this one can be compared with.
+    final previousCount = InMemoryWorkoutSessionRepository.instance
+        .getAllSessions()
+        .where(
+          (s) =>
+              s.id != session.id &&
+              s.workoutDayIdentifier == session.workoutDayIdentifier &&
+              s.date.isBefore(session.date),
+        )
+        .length;
     final totalVolume = records.fold<double>(
       0,
       (sum, record) =>
@@ -84,6 +96,22 @@ class HistorySessionDetailScreen extends StatelessWidget {
                     ),
                 ],
               ),
+              if (previousCount > 0) ...[
+                const SizedBox(height: AppTokens.spaceLg),
+                PremiumButton(
+                  label: 'Compare with previous sessions',
+                  icon: Icons.compare_arrows_rounded,
+                  variant: PremiumButtonVariant.secondary,
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => CompareSessionsScreen(
+                        initialGroupId: session.workoutDayIdentifier,
+                        upTo: session.date,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: AppTokens.spaceXl),
               if (prs.isNotEmpty) ...[
                 const SectionHeader(title: 'Personal Records'),

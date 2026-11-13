@@ -27,52 +27,49 @@ void main() {
   setUp(clearAll);
   tearDown(clearAll);
 
-  Widget subject() => MaterialApp(
-        theme: AppTheme.currentTheme,
-        home: const HistoryScreen(),
-      );
+  Widget subject() =>
+      MaterialApp(theme: AppTheme.currentTheme, home: const HistoryScreen());
 
   WorkoutSession buildSession({
     required String id,
     required DateTime date,
     required String name,
-  }) =>
-      WorkoutSession(
-        id: id,
-        date: date,
-        weekday: date.weekday,
-        workoutName: name,
-        exerciseSets: const {
-          'Flat Bench Press': [
-            WorkoutSet(
-              id: 'a',
-              weightKg: 60,
-              reps: 8,
-              easyReps: 4,
-              mediumReps: 3,
-              hardReps: 1,
-            ),
-            WorkoutSet(
-              id: 'b',
-              weightKg: 62.5,
-              reps: 6,
-              easyReps: 2,
-              mediumReps: 2,
-              hardReps: 2,
-            ),
-          ],
-          'Pec Deck Fly': [
-            WorkoutSet(
-              id: 'c',
-              weightKg: 40,
-              reps: 12,
-              easyReps: 12,
-              mediumReps: 0,
-              hardReps: 0,
-            ),
-          ],
-        },
-      );
+  }) => WorkoutSession(
+    id: id,
+    date: date,
+    weekday: date.weekday,
+    workoutName: name,
+    exerciseSets: const {
+      'Flat Bench Press': [
+        WorkoutSet(
+          id: 'a',
+          weightKg: 60,
+          reps: 8,
+          easyReps: 4,
+          mediumReps: 3,
+          hardReps: 1,
+        ),
+        WorkoutSet(
+          id: 'b',
+          weightKg: 62.5,
+          reps: 6,
+          easyReps: 2,
+          mediumReps: 2,
+          hardReps: 2,
+        ),
+      ],
+      'Pec Deck Fly': [
+        WorkoutSet(
+          id: 'c',
+          weightKg: 40,
+          reps: 12,
+          easyReps: 12,
+          mediumReps: 0,
+          hardReps: 0,
+        ),
+      ],
+    },
+  );
 
   group('HistoryFormats', () {
     test('formats volume compactly', () {
@@ -105,8 +102,9 @@ void main() {
   });
 
   group('HistoryScreen', () {
-    testWidgets('shows an empty state when nothing is completed',
-        (tester) async {
+    testWidgets('shows an empty state when nothing is completed', (
+      tester,
+    ) async {
       await tester.pumpWidget(subject());
       await tester.pumpAndSettle();
 
@@ -114,18 +112,23 @@ void main() {
       expect(find.text('Completed Workouts'), findsNothing);
     });
 
-    testWidgets('lists completed sessions newest first with summary totals',
-        (tester) async {
-      sessions.saveSession(buildSession(
-        id: 'old',
-        date: DateTime(2026, 11, 3),
-        name: 'Chest + Shoulders',
-      ));
-      sessions.saveSession(buildSession(
-        id: 'new',
-        date: DateTime(2026, 11, 10),
-        name: 'Back + Forearms',
-      ));
+    testWidgets('lists completed sessions newest first with summary totals', (
+      tester,
+    ) async {
+      sessions.saveSession(
+        buildSession(
+          id: 'old',
+          date: DateTime(2026, 11, 3),
+          name: 'Chest + Shoulders',
+        ),
+      );
+      sessions.saveSession(
+        buildSession(
+          id: 'new',
+          date: DateTime(2026, 11, 10),
+          name: 'Back + Forearms',
+        ),
+      );
 
       await tester.pumpWidget(subject());
       await tester.pumpAndSettle();
@@ -149,8 +152,9 @@ void main() {
       expect(find.text('3 sets'), findsNWidgets(2));
     });
 
-    testWidgets('shows a PR chip when the session earned records',
-        (tester) async {
+    testWidgets('shows a PR chip when the session earned records', (
+      tester,
+    ) async {
       final session = buildSession(
         id: 'with-pr',
         date: DateTime(2026, 11, 10),
@@ -178,8 +182,9 @@ void main() {
       expect(find.text('1 PR'), findsOneWidget);
     });
 
-    testWidgets('opens the session detail with sets and personal records',
-        (tester) async {
+    testWidgets('opens the session detail with sets and personal records', (
+      tester,
+    ) async {
       final session = buildSession(
         id: 'detail',
         date: DateTime(2026, 11, 10),
@@ -200,8 +205,7 @@ void main() {
           sourceSessionId: session.id,
         ),
       );
-      InMemoryBodyweightRepository.instance
-          .setBodyweight(session.date, 71.5);
+      InMemoryBodyweightRepository.instance.setBodyweight(session.date, 71.5);
 
       await tester.pumpWidget(subject());
       await tester.pumpAndSettle();
@@ -215,10 +219,7 @@ void main() {
       expect(find.text('60 kg × 8'), findsOneWidget);
       expect(find.text('62.5 kg × 6'), findsOneWidget);
       expect(find.text('Personal Records'), findsOneWidget);
-      expect(
-        find.text('Flat Bench Press · Weight PR'),
-        findsOneWidget,
-      );
+      expect(find.text('Flat Bench Press · Weight PR'), findsOneWidget);
       expect(find.text('Bodyweight 71.5 kg'), findsOneWidget);
       expect(find.text('4 easy · 3 medium · 1 hard'), findsOneWidget);
     });

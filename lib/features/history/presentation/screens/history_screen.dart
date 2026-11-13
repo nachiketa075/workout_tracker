@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/widgets/mobile_page_container.dart';
+import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_card.dart';
 import '../../../../core/widgets/screen_top_header.dart';
 import '../../../../core/widgets/section_header.dart';
@@ -11,18 +13,35 @@ import '../../../../core/widgets/status_chip.dart';
 import '../../../achievements/data/in_memory_achievement_repository.dart';
 import '../../../workouts/data/in_memory_workout_session_repository.dart';
 import '../../../workouts/domain/models/workout_session.dart';
+import '../../domain/session_comparison.dart';
+import 'compare_sessions_screen.dart';
 import 'history_session_detail_screen.dart';
 
 /// Date and number formatting shared by the history screens.
 abstract final class HistoryFormats {
   static const List<String> months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
 
   static const List<String> weekdays = [
-    'Monday', 'Tuesday', 'Wednesday', 'Thursday',
-    'Friday', 'Saturday', 'Sunday',
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
   ];
 
   /// e.g. `Thursday, Nov 12 2026`.
@@ -75,12 +94,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
+  Future<void> _openCompare() async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const CompareSessionsScreen()));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final sessions =
-        InMemoryWorkoutSessionRepository.instance.getAllSessions();
-    final totalSets =
-        sessions.fold<int>(0, (sum, s) => sum + s.totalSets);
+    final sessions = InMemoryWorkoutSessionRepository.instance.getAllSessions();
+    final canCompare = SessionComparisonService.groupRoutines(sessions)
+        .any((g) => g.sessions.length >= 2);
+    final totalSets = sessions.fold<int>(0, (sum, s) => sum + s.totalSets);
     final totalVolume = sessions.fold<double>(
       0,
       (sum, s) =>
@@ -100,17 +124,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const ScreenTopHeader(
-                eyebrow: 'HISTORY',
-                title: 'History',
-              ),
+              const ScreenTopHeader(eyebrow: 'HISTORY', title: 'History'),
               const SizedBox(height: AppTokens.spaceXl),
               if (sessions.isEmpty)
                 const EmptyStateView(
                   icon: Icons.calendar_month_rounded,
                   title: 'No workouts yet',
-                  message:
-                      'Complete a workout from the Today tab and it will appear here.',
+                  message: 'Complete a workout from the Today tab and it will appear here.',
                 )
               else ...[
                 _SummaryCard(
@@ -118,6 +138,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   totalSets: totalSets,
                   totalVolume: totalVolume,
                 ),
+                if (canCompare) ...[
+                  const SizedBox(height: AppTokens.spaceMd),
+                  PremiumButton(
+                    label: 'Compare sessions',
+                    icon: Icons.compare_arrows_rounded,
+                    variant: PremiumButtonVariant.secondary,
+                    onPressed: _openCompare,
+                  ),
+                ],
                 const SizedBox(height: AppTokens.spaceXl),
                 const SectionHeader(title: 'Completed Workouts'),
                 for (final session in sessions) ...[
@@ -168,11 +197,8 @@ class _SummaryCard extends StatelessWidget {
     );
   }
 
-  Widget _divider() => Container(
-        width: 1,
-        height: 32,
-        color: AppColors.borderSubtle,
-      );
+  Widget _divider() =>
+      Container(width: 1, height: 32, color: AppColors.borderSubtle);
 }
 
 class _SummaryStat extends StatelessWidget {
@@ -199,9 +225,7 @@ class _SummaryStat extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             label,
-            style: AppTypography.bodySmall.copyWith(
-              color: AppColors.textMuted,
-            ),
+            style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
           ),
         ],
       ),
@@ -210,10 +234,7 @@ class _SummaryStat extends StatelessWidget {
 }
 
 class _SessionCard extends StatelessWidget {
-  const _SessionCard({
-    required this.session,
-    required this.onTap,
-  });
+  const _SessionCard({required this.session, required this.onTap});
 
   final WorkoutSession session;
   final VoidCallback onTap;
