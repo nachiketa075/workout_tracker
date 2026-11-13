@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../animations/slide_fade_page_transitions.dart';
 import 'app_colors.dart';
 import 'app_tokens.dart';
 import 'app_typography.dart';
@@ -56,6 +58,12 @@ abstract final class AppTheme {
       brightness: isBw ? Brightness.dark : Brightness.light,
       scaffoldBackgroundColor: AppColors.background,
       colorScheme: colorScheme,
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          for (final platform in TargetPlatform.values)
+            platform: const SlideFadePageTransitionsBuilder(),
+        },
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.background,
         elevation: 0,
@@ -110,7 +118,9 @@ abstract final class AppTheme {
         ),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: isBw ? AppColors.surfaceHighlight : AppColors.textPrimary,
+        backgroundColor: isBw
+            ? AppColors.surfaceHighlight
+            : AppColors.textPrimary,
         contentTextStyle: AppTypography.bodyMedium.copyWith(
           color: isBw ? AppColors.textPrimary : Colors.white,
           fontWeight: FontWeight.w500,

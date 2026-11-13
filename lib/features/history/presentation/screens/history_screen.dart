@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/animations/animated_count.dart';
+import '../../../../core/animations/fade_slide_in.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -133,11 +135,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   message: 'Complete a workout from the Today tab and it will appear here.',
                 )
               else ...[
-                _SummaryCard(
+                FadeSlideIn(child: _SummaryCard(
                   workoutCount: sessions.length,
                   totalSets: totalSets,
                   totalVolume: totalVolume,
-                ),
+                )),
                 if (canCompare) ...[
                   const SizedBox(height: AppTokens.spaceMd),
                   PremiumButton(
@@ -149,10 +151,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ],
                 const SizedBox(height: AppTokens.spaceXl),
                 const SectionHeader(title: 'Completed Workouts'),
-                for (final session in sessions) ...[
-                  _SessionCard(
-                    session: session,
-                    onTap: () => _openSession(session),
+                for (var i = 0; i < sessions.length; i++) ...[
+                  FadeSlideIn(
+                    key: ValueKey('history-${sessions[i].id}'),
+                    index: i + 2,
+                    child: _SessionCard(
+                      session: sessions[i],
+                      onTap: () => _openSession(sessions[i]),
+                    ),
                   ),
                   const SizedBox(height: AppTokens.spaceMd),
                 ],
@@ -184,13 +190,22 @@ class _SummaryCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
       child: Row(
         children: [
-          _SummaryStat(label: 'Workouts', value: '$workoutCount'),
+          _SummaryStat(
+            label: 'Workouts',
+            value: workoutCount.toDouble(),
+            format: (v) => '${v.round()}',
+          ),
           _divider(),
-          _SummaryStat(label: 'Sets', value: '$totalSets'),
+          _SummaryStat(
+            label: 'Sets',
+            value: totalSets.toDouble(),
+            format: (v) => '${v.round()}',
+          ),
           _divider(),
           _SummaryStat(
             label: 'Volume',
-            value: HistoryFormats.compactKg(totalVolume),
+            value: totalVolume,
+            format: HistoryFormats.compactKg,
           ),
         ],
       ),
@@ -202,10 +217,17 @@ class _SummaryCard extends StatelessWidget {
 }
 
 class _SummaryStat extends StatelessWidget {
-  const _SummaryStat({required this.label, required this.value});
+  const _SummaryStat({
+    required this.label,
+    required this.value,
+    required this.format,
+  });
 
   final String label;
-  final String value;
+
+  /// Counted up from zero when the card first appears.
+  final double value;
+  final String Function(double) format;
 
   @override
   Widget build(BuildContext context) {
@@ -214,8 +236,9 @@ class _SummaryStat extends StatelessWidget {
         children: [
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              value,
+            child: AnimatedCount(
+              value: value,
+              format: format,
               style: AppTypography.titleSmall.copyWith(
                 fontWeight: FontWeight.w800,
                 fontSize: 17,

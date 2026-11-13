@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/animations/fade_slide_in.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -7,8 +8,10 @@ import '../../../../core/widgets/empty_state_view.dart';
 import '../../../../core/widgets/mobile_page_container.dart';
 import '../../../../core/widgets/premium_card.dart';
 import '../../../../core/widgets/section_header.dart';
+import '../../../../core/widgets/selectable_chip.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../../achievements/domain/models/achievement.dart';
+import '../../../logging/domain/models/workout_set.dart';
 import '../../../progress/domain/services/exercise_progress_calculator.dart';
 import '../../../workouts/data/in_memory_workout_session_repository.dart';
 import '../../domain/session_comparison.dart';
@@ -48,6 +51,7 @@ class _CompareSessionsScreenState extends State<CompareSessionsScreen> {
   late final List<WorkoutRoutineGroup> _groups;
   WorkoutRoutineGroup? _group;
   late int _count;
+  _CompareView _view = _CompareView.summary;
 
   @override
   void initState() {
@@ -199,7 +203,7 @@ class _CompareSessionsScreenState extends State<CompareSessionsScreen> {
         runSpacing: AppTokens.spaceSm,
         children: [
           for (final option in _countOptions(available))
-            _CountChip(
+            SelectableChip(
               label: option.label,
               selected: option.count == _count,
               onTap: () => setState(() => _count = option.count),
@@ -207,16 +211,60 @@ class _CompareSessionsScreenState extends State<CompareSessionsScreen> {
         ],
       ),
       const SizedBox(height: AppTokens.spaceXl),
-      _OverviewCard(comparison: comparison),
+      const SectionHeader(title: 'View'),
+      Wrap(
+        spacing: AppTokens.spaceSm,
+        runSpacing: AppTokens.spaceSm,
+        children: [
+          for (final view in _CompareView.values)
+            SelectableChip(
+              label: view.label,
+              icon: view.icon,
+              selected: view == _view,
+              onTap: () => setState(() => _view = view),
+            ),
+        ],
+      ),
       const SizedBox(height: AppTokens.spaceXl),
-      const SectionHeader(title: 'Exercises'),
-      for (var i = 0; i < comparison.exercises.length; i++) ...[
-        if (i > 0) const SizedBox(height: AppTokens.spaceMd),
-        _ExerciseComparisonCard(
-          comparison: comparison,
-          exercise: comparison.exercises[i],
+      // Cross-fade the whole comparison whenever the routine, the number of
+      // sessions or the view changes; cards then rise in one after another.
+      AnimatedSwitcher(
+        duration: const Duration(milliseconds: 280),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [...previous, ?current],
         ),
-      ],
+        child: Column(
+          key: ValueKey('${group.id}-$_count-${_view.name}'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FadeSlideIn(child: _OverviewCard(comparison: comparison)),
+            const SizedBox(height: AppTokens.spaceXl),
+            SectionHeader(
+              title: _view == _CompareView.summary
+                  ? 'Exercises'
+                  : 'Exercises · set by set',
+            ),
+            for (var i = 0; i < comparison.exercises.length; i++) ...[
+              if (i > 0) const SizedBox(height: AppTokens.spaceMd),
+              FadeSlideIn(
+                index: i + 1,
+                child: _view == _CompareView.summary
+                    ? _ExerciseComparisonCard(
+                        comparison: comparison,
+                        exercise: comparison.exercises[i],
+                      )
+                    : _SetBySetCard(
+                        comparison: comparison,
+                        exercise: comparison.exercises[i],
+                      ),
+              ),
+            ],
+          ],
+        ),
+      ),
     ];
   }
 }
@@ -227,53 +275,14 @@ class _CountOption {
   final String label;
 }
 
-class _CountChip extends StatelessWidget {
-  const _CountChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+/// How each exercise is compared: one row per session, or set by set.
+enum _CompareView {
+  summary('Summary', Icons.view_agenda_outlined),
+  sets('Set by set', Icons.grid_on_rounded);
 
+  const _CompareView(this.label, this.icon);
   final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
-        color: selected ? AppColors.primary : AppColors.surface,
-        borderRadius: BorderRadius.circular(AppTokens.radiusPill),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppTokens.radiusPill),
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 52, minHeight: 40),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppTokens.radiusPill),
-              border: Border.all(
-                color: selected ? AppColors.primary : AppColors.border,
-              ),
-            ),
-            // widthFactor keeps the chip as narrow as its label.
-            child: Center(
-              widthFactor: 1,
-              child: Text(
-                label,
-                style: AppTypography.labelLarge.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: selected ? AppColors.onPrimary : AppColors.textPrimary,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  final IconData icon;
 }
 
 /// Session-level totals with a bar per session.
@@ -326,13 +335,27 @@ class _OverviewCard extends StatelessWidget {
                   Expanded(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(AppTokens.radiusPill),
-                      child: LinearProgressIndicator(
-                        value: maxVolume > 0 ? volumes[i] / maxVolume : 0,
-                        minHeight: 10,
-                        backgroundColor: AppColors.surfaceHighlight,
-                        color: i == comparison.sessions.length - 1
-                            ? AppColors.primary
-                            : AppColors.primary.withAlpha(110),
+                      // Bars grow from empty, each slightly after the last.
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(
+                          begin: 0,
+                          end: maxVolume > 0 ? volumes[i] / maxVolume : 0,
+                        ),
+                        duration: Duration(milliseconds: 700 + 90 * i),
+                        curve: Interval(
+                          (90 * i) / (700 + 90 * i),
+                          1,
+                          curve: Curves.easeOutCubic,
+                        ),
+                        builder: (context, value, _) =>
+                            LinearProgressIndicator(
+                          value: value,
+                          minHeight: 10,
+                          backgroundColor: AppColors.surfaceHighlight,
+                          color: i == comparison.sessions.length - 1
+                              ? AppColors.primary
+                              : AppColors.primary.withAlpha(110),
+                        ),
                       ),
                     ),
                   ),
@@ -542,6 +565,223 @@ class _ChangeChip extends StatelessWidget {
           : p < -0.05
           ? AppColors.errorContainer
           : AppColors.surfaceHighlight,
+    );
+  }
+}
+
+/// One exercise as a grid: a row per set number and a column per session,
+/// so the same set can be compared across sessions (e.g. every "Set 2").
+class _SetBySetCard extends StatelessWidget {
+  const _SetBySetCard({required this.comparison, required this.exercise});
+
+  final SessionComparison comparison;
+  final ExerciseComparison exercise;
+
+  static const double _labelWidth = 44;
+  static const double _minCellWidth = 82;
+
+  @override
+  Widget build(BuildContext context) {
+    final sessions = comparison.sessions;
+    final latest = sessions.length - 1;
+    final headerStyle = AppTypography.labelSmall.copyWith(
+      color: AppColors.textMuted,
+      fontWeight: FontWeight.w600,
+    );
+
+    return PremiumCard(
+      hasShadow: true,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  exercise.exerciseName,
+                  style: AppTypography.titleSmall.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
+              _ChangeChip(percent: exercise.changePercent),
+            ],
+          ),
+          const SizedBox(height: AppTokens.spaceMd),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // Fill the card when sessions fit; otherwise scroll sideways.
+              final fitWidth =
+                  (constraints.maxWidth - _labelWidth) / sessions.length;
+              final cellWidth =
+                  fitWidth >= _minCellWidth ? fitWidth : _minCellWidth;
+
+              Widget cell(int sessionIndex, Widget child) => Container(
+                    width: cellWidth,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 7,
+                      horizontal: 4,
+                    ),
+                    color: sessionIndex == latest
+                        ? AppColors.primaryContainer
+                        : null,
+                    alignment: Alignment.center,
+                    child: child,
+                  );
+
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Header: session dates.
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: _labelWidth,
+                          child: Text('Set', style: headerStyle),
+                        ),
+                        for (var s = 0; s < sessions.length; s++)
+                          cell(
+                            s,
+                            Text(
+                              '${HistoryFormats.months[sessions[s].date.month - 1]} ${sessions[s].date.day}',
+                              style: headerStyle.copyWith(
+                                color: s == latest
+                                    ? AppColors.primary
+                                    : AppColors.textMuted,
+                                fontWeight:
+                                    s == latest ? FontWeight.w800 : null,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    // One row per set number.
+                    for (var set = 0; set < exercise.maxSetCount; set++)
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: _labelWidth,
+                            child: Text(
+                              'S${set + 1}',
+                              style: AppTypography.labelMedium.copyWith(
+                                color: AppColors.textSecondary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          for (var s = 0; s < sessions.length; s++)
+                            cell(s, _SetCell(
+                              set: exercise.setAt(s, set),
+                              change: exercise.setChangePercent(s, set),
+                              emphasize: s == latest,
+                            )),
+                        ],
+                      ),
+                    // Totals per session.
+                    Container(
+                      margin: const EdgeInsets.only(top: 4),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          top: BorderSide(color: AppColors.borderSubtle),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: _labelWidth,
+                            child: Text(
+                              exercise.isBodyweight ? 'Reps' : 'Total',
+                              style: headerStyle,
+                            ),
+                          ),
+                          for (var s = 0; s < sessions.length; s++)
+                            cell(
+                              s,
+                              Text(
+                                exercise.perSession[s] == null
+                                    ? '—'
+                                    : exercise.isBodyweight
+                                        ? '${exercise.perSession[s]!.totalReps}'
+                                        : HistoryFormats.compactKg(
+                                            exercise.perSession[s]!.volume,
+                                          ),
+                                style: AppTypography.labelSmall.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A single set in the set-by-set grid: weight, reps and a change arrow
+/// versus the same set number last time.
+class _SetCell extends StatelessWidget {
+  const _SetCell({
+    required this.set,
+    required this.change,
+    required this.emphasize,
+  });
+
+  final WorkoutSet? set;
+  final double? change;
+  final bool emphasize;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = set;
+    if (s == null) {
+      return Text(
+        '—',
+        style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
+      );
+    }
+    final c = change;
+    final arrow = c == null || c.abs() < 0.05
+        ? null
+        : c > 0
+            ? Icons.arrow_drop_up_rounded
+            : Icons.arrow_drop_down_rounded;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '${Achievement.formatWeight(s.weightKg)} kg',
+          style: AppTypography.labelMedium.copyWith(
+            fontWeight: emphasize ? FontWeight.w800 : FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '× ${s.reps}',
+              style: AppTypography.bodySmall.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+            if (arrow != null)
+              Icon(arrow, size: 18, color: _changeColor(c)),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/animations/fade_slide_in.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -12,6 +13,7 @@ import '../../../achievements/data/in_memory_achievement_repository.dart';
 import '../../../achievements/domain/models/achievement.dart';
 import '../../../achievements/domain/services/personal_record_service.dart';
 import '../../../achievements/presentation/screens/achievements_screen.dart';
+import '../../../bodyweight/presentation/screens/bodyweight_history_screen.dart';
 import '../../../logging/data/in_memory_log_repository.dart';
 import '../../../logging/domain/models/workout_set.dart';
 import '../../../logging/presentation/screens/exercise_logging_screen.dart';
@@ -130,6 +132,22 @@ class _TodayScreenState extends State<TodayScreen> {
     }
   }
 
+  Future<void> _openBodyweightHistory(DateTime date) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const BodyweightHistoryScreen()),
+    );
+    if (!mounted) return;
+    // Today's entry may have been deleted from the history screen.
+    final saved = InMemoryBodyweightRepository.instance.getWeightForDate(date);
+    final text = saved == null
+        ? ''
+        : (saved % 1 == 0 ? saved.toInt().toString() : saved.toString());
+    if (_bodyweightController.text != text) {
+      _bodyweightController.text = text;
+    }
+    setState(() {});
+  }
+
   Future<void> _openAchievements() async {
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -200,7 +218,9 @@ class _TodayScreenState extends State<TodayScreen> {
     DateTime date,
   ) {
     final exercise = workout.exercises[index];
-    return ExerciseCard(
+    return FadeSlideIn(
+      index: index + 1,
+      child: ExerciseCard(
       index: index + 1,
       exercise: exercise,
       comparison: ProgressionSuggestionService.instance.compareExerciseHistory(
@@ -214,6 +234,7 @@ class _TodayScreenState extends State<TodayScreen> {
           .getSetsForExercise(exercise.name)
           .length,
       onTap: () => _openExerciseLogging(exercise),
+      ),
     );
   }
 
@@ -299,6 +320,7 @@ class _TodayScreenState extends State<TodayScreen> {
               BodyweightInputCard(
                 controller: _bodyweightController,
                 onChanged: (val) => _onBodyweightChanged(date, val),
+                onViewHistory: () => _openBodyweightHistory(date),
               ),
 
               // Subtle PR Celebration Card when current completed session unlocked PRs
@@ -363,7 +385,15 @@ class _TodayScreenState extends State<TodayScreen> {
               const SizedBox(height: AppTokens.spaceSm),
 
               // Complete Workout Action
-              PremiumButton(
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                switchInCurve: Curves.easeOutBack,
+                transitionBuilder: (child, animation) => ScaleTransition(
+                  scale: Tween(begin: 0.9, end: 1.0).animate(animation),
+                  child: FadeTransition(opacity: animation, child: child),
+                ),
+                child: PremiumButton(
+                key: ValueKey(isCompleted),
                 label:
                     isCompleted ? 'Workout Completed ✓' : 'Complete Workout',
                 icon: isCompleted
@@ -373,6 +403,7 @@ class _TodayScreenState extends State<TodayScreen> {
                     ? PremiumButtonVariant.completed
                     : PremiumButtonVariant.primary,
                 onPressed: () => _onCompleteWorkout(workout, date),
+              ),
               ),
             ],
           ),

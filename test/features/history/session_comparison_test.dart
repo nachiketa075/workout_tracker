@@ -320,4 +320,120 @@ void main() {
       expect(find.text('Compare with previous sessions'), findsNothing);
     });
   });
+
+  group('Set-by-set comparison', () {
+    // Squat sessions with different set counts and a dip in set 2.
+    WorkoutRoutineGroup squatGroup() => SessionComparisonService.groupRoutines([
+          WorkoutSession(
+            id: 'a',
+            date: DateTime(2026, 10, 29),
+            weekday: DateTime.thursday,
+            workoutName: 'Legs',
+            exerciseSets: {
+              'Barbell Back Squat': [_set('a1', 70, 6), _set('a2', 70, 6)],
+            },
+          ),
+          WorkoutSession(
+            id: 'b',
+            date: DateTime(2026, 11, 5),
+            weekday: DateTime.thursday,
+            workoutName: 'Legs',
+            exerciseSets: {
+              'Barbell Back Squat': [
+                _set('b1', 75, 6),
+                _set('b2', 70, 5),
+                _set('b3', 70, 5),
+              ],
+            },
+          ),
+        ]).single;
+
+    test('aligns sets by number across sessions', () {
+      final squat = SessionComparisonService.compare(
+        group: squatGroup(),
+        count: 2,
+      ).exercises.single;
+
+      expect(squat.maxSetCount, 3);
+      expect(squat.setAt(0, 0)!.weightKg, 70);
+      expect(squat.setAt(1, 2)!.reps, 5);
+      expect(squat.setAt(0, 2), isNull); // first session had only 2 sets
+    });
+
+    test('compares each set with the same set last time', () {
+      final squat = SessionComparisonService.compare(
+        group: squatGroup(),
+        count: 2,
+      ).exercises.single;
+
+      expect(squat.setChangePercent(0, 0), isNull); // nothing before
+      // Set 1: 70×6=420 → 75×6=450
+      expect(squat.setChangePercent(1, 0), closeTo(7.14, 0.01));
+      // Set 2: 70×6=420 → 70×5=350
+      expect(squat.setChangePercent(1, 1), closeTo(-16.67, 0.01));
+      // Set 3 is new: no earlier set 3 to compare with.
+      expect(squat.setChangePercent(1, 2), isNull);
+    });
+
+    test('bodyweight sets compare reps', () {
+      final group = SessionComparisonService.groupRoutines([
+        for (final (id, day, reps) in [('a', 2, 8), ('b', 9, 10)])
+          WorkoutSession(
+            id: id,
+            date: DateTime(2026, 11, day),
+            weekday: DateTime.monday,
+            workoutName: 'Back + Forearms',
+            exerciseSets: {
+              'Pull-Ups': [_set('$id-1', 0, reps)],
+            },
+          ),
+      ]).single;
+      final pullUps = SessionComparisonService.compare(group: group, count: 2)
+          .exercises
+          .single;
+      expect(pullUps.setChangePercent(1, 0), closeTo(25, 0.01));
+    });
+
+    testWidgets('Set by set view shows a row per set and a column per session',
+        (tester) async {
+      for (final s in squatGroup().sessions) {
+        repo.saveSession(s);
+      }
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.currentTheme,
+          home: const CompareSessionsScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Summary view by default.
+      expect(find.text('Best set'), findsOneWidget);
+      expect(find.text('S1'), findsNothing);
+
+      await tester.tap(find.text('Set by set'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Exercises · set by set'), findsOneWidget);
+      expect(find.text('Best set'), findsNothing);
+      for (final label in ['S1', 'S2', 'S3']) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      expect(find.text('Oct 29'), findsOneWidget);
+      expect(find.text('Nov 5'), findsOneWidget);
+      expect(find.text('75 kg'), findsOneWidget);
+      expect(find.text('70 kg'), findsNWidgets(4));
+      // Set 1 improved, set 2 dropped.
+      expect(find.byIcon(Icons.arrow_drop_up_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_drop_down_rounded), findsOneWidget);
+      // Missing set 3 in the first session.
+      expect(find.text('—'), findsWidgets);
+
+      // Back to summary.
+      await tester.tap(find.text('Summary'));
+      await tester.pumpAndSettle();
+      expect(find.text('Best set'), findsOneWidget);
+      expect(find.text('S1'), findsNothing);
+    });
+  });
 }

@@ -138,6 +138,40 @@ class ExerciseComparison {
     return null;
   }
 
+  /// Most sets performed in any compared session (rows in a set-by-set view).
+  int get maxSetCount => perSession.fold<int>(
+        0,
+        (max, stats) =>
+            stats != null && stats.setCount > max ? stats.setCount : max,
+      );
+
+  /// The set at [setIndex] in session [sessionIndex], or `null` if that
+  /// session skipped the exercise or did fewer sets.
+  WorkoutSet? setAt(int sessionIndex, int setIndex) {
+    final stats = perSession[sessionIndex];
+    if (stats == null || setIndex >= stats.sets.length) return null;
+    return stats.sets[setIndex];
+  }
+
+  /// Change of set [setIndex] in session [sessionIndex] versus the same set
+  /// number in the nearest earlier session that has it. Compares volume
+  /// (weight × reps), or reps when both sets are bodyweight (0 kg).
+  double? setChangePercent(int sessionIndex, int setIndex) {
+    final current = setAt(sessionIndex, setIndex);
+    if (current == null) return null;
+    for (var i = sessionIndex - 1; i >= 0; i--) {
+      final previous = setAt(i, setIndex);
+      if (previous == null) continue;
+      final byReps = current.weightKg == 0 && previous.weightKg == 0;
+      return ExerciseProgressCalculator.safePercentChange(
+        oldestValue:
+            byReps ? previous.reps.toDouble() : previous.volume,
+        latestValue: byReps ? current.reps.toDouble() : current.volume,
+      );
+    }
+    return null;
+  }
+
   /// Whether this exercise is tracked by reps (no weight in any session).
   bool get isBodyweight => perSession.whereType<ExerciseSessionStats>().every(
     (stats) => stats.volume == 0,

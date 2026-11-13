@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/animations/fade_slide_in.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -139,7 +140,10 @@ class HistorySessionDetailScreen extends StatelessWidget {
               const SectionHeader(title: 'Exercises'),
               for (var i = 0; i < records.length; i++) ...[
                 if (i > 0) const SizedBox(height: AppTokens.spaceMd),
-                _ExerciseRecordCard(record: records[i]),
+                FadeSlideIn(
+                  index: i + 1,
+                  child: _ExerciseRecordCard(record: records[i]),
+                ),
               ],
               const SizedBox(height: AppTokens.space2xl),
             ],
