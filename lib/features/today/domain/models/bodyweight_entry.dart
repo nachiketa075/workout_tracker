@@ -16,6 +16,19 @@ class BodyweightEntry {
   /// The user's body weight in kilograms (e.g. 61.5 kg).
   final double weightKg;
 
+  /// Serializes this entry for local storage.
+  Map<String, dynamic> toJson() => {
+        'date': date.toIso8601String(),
+        'weightKg': weightKg,
+      };
+
+  /// Restores an entry previously stored with [toJson].
+  factory BodyweightEntry.fromJson(Map<String, dynamic> json) =>
+      BodyweightEntry(
+        date: DateTime.parse(json['date'] as String),
+        weightKg: (json['weightKg'] as num).toDouble(),
+      );
+
   BodyweightEntry copyWith({
     DateTime? date,
     double? weightKg,

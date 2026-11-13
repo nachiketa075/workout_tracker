@@ -1,0 +1,274 @@
+import 'package:flutter/material.dart';
+
+import '../../../../core/animations/fade_slide_in.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/mobile_page_container.dart';
+import '../../../../core/widgets/premium_button.dart';
+import '../../../../core/widgets/premium_card.dart';
+import '../../../../core/widgets/section_header.dart';
+import '../../../../core/widgets/status_chip.dart';
+import '../../../achievements/data/in_memory_achievement_repository.dart';
+import '../../../achievements/domain/models/achievement.dart';
+import '../../../logging/domain/models/workout_set.dart';
+import '../../../today/data/in_memory_bodyweight_repository.dart';
+import '../../../workouts/data/in_memory_workout_session_repository.dart';
+import '../../../workouts/domain/models/workout_session.dart';
+import 'compare_sessions_screen.dart';
+import 'history_screen.dart' show HistoryFormats;
+
+/// Read-only breakdown of a completed [WorkoutSession]: every exercise with
+/// its sets, plus the personal records earned in that session.
+class HistorySessionDetailScreen extends StatelessWidget {
+  const HistorySessionDetailScreen({super.key, required this.session});
+
+  final WorkoutSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final records = session.exerciseRecords;
+    final prs = InMemoryAchievementRepository.instance
+        .getAchievementsForSession(session.id);
+    final bodyweight = InMemoryBodyweightRepository.instance.getWeightForDate(
+      session.date,
+    );
+    // Earlier sessions of the same routine this one can be compared with.
+    final previousCount = InMemoryWorkoutSessionRepository.instance
+        .getAllSessions()
+        .where(
+          (s) =>
+              s.id != session.id &&
+              s.workoutDayIdentifier == session.workoutDayIdentifier &&
+              s.date.isBefore(session.date),
+        )
+        .length;
+    final totalVolume = records.fold<double>(
+      0,
+      (sum, record) =>
+          sum + record.sets.fold<double>(0, (s, set) => s + set.volume),
+    );
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.background,
+        elevation: 0,
+        leading: BackButton(color: AppColors.textPrimary),
+      ),
+      body: MobilePageContainer(
+        child: SingleChildScrollView(
+          padding: AppTokens.responsivePagePadding(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                HistoryFormats.longDate(session.date).toUpperCase(),
+                style: AppTypography.labelSmall.copyWith(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.1,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                session.workoutName,
+                style: AppTypography.headlineLarge.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: AppTokens.spaceMd),
+              Wrap(
+                spacing: AppTokens.spaceSm,
+                runSpacing: AppTokens.spaceSm,
+                children: [
+                  StatusChip(
+                    label:
+                        '${records.length} ${records.length == 1 ? 'exercise' : 'exercises'}',
+                  ),
+                  StatusChip(label: '${session.totalSets} sets'),
+                  StatusChip(
+                    label: '${HistoryFormats.compactKg(totalVolume)} volume',
+                  ),
+                  if (bodyweight != null)
+                    StatusChip(
+                      label:
+                          'Bodyweight ${Achievement.formatWeight(bodyweight)} kg',
+                    ),
+                ],
+              ),
+              if (previousCount > 0) ...[
+                const SizedBox(height: AppTokens.spaceLg),
+                PremiumButton(
+                  label: 'Compare with previous sessions',
+                  icon: Icons.compare_arrows_rounded,
+                  variant: PremiumButtonVariant.secondary,
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => CompareSessionsScreen(
+                        initialGroupId: session.workoutDayIdentifier,
+                        upTo: session.date,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppTokens.spaceXl),
+              if (prs.isNotEmpty) ...[
+                const SectionHeader(title: 'Personal Records'),
+                PremiumCard(
+                  hasShadow: true,
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < prs.length; i++) ...[
+                        if (i > 0)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Container(
+                              height: 1,
+                              color: AppColors.borderSubtle,
+                            ),
+                          ),
+                        _PrRow(achievement: prs[i]),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppTokens.spaceXl),
+              ],
+              const SectionHeader(title: 'Exercises'),
+              for (var i = 0; i < records.length; i++) ...[
+                if (i > 0) const SizedBox(height: AppTokens.spaceMd),
+                FadeSlideIn(
+                  index: i + 1,
+                  child: _ExerciseRecordCard(record: records[i]),
+                ),
+              ],
+              const SizedBox(height: AppTokens.space2xl),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PrRow extends StatelessWidget {
+  const _PrRow({required this.achievement});
+
+  final Achievement achievement;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: AppColors.primaryContainer,
+            borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+          ),
+          child: Icon(
+            Icons.emoji_events_rounded,
+            size: 18,
+            color: AppColors.primary,
+          ),
+        ),
+        const SizedBox(width: AppTokens.spaceMd),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${achievement.exerciseName} · ${achievement.type.label}',
+                style: AppTypography.labelMedium.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${achievement.performanceSummary} (was ${achievement.previousBest})',
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ExerciseRecordCard extends StatelessWidget {
+  const _ExerciseRecordCard({required this.record});
+
+  final WorkoutExerciseRecord record;
+
+  String _effortSummary(WorkoutSet set) {
+    final parts = <String>[
+      if (set.easyReps > 0) '${set.easyReps} easy',
+      if (set.mediumReps > 0) '${set.mediumReps} medium',
+      if (set.hardReps > 0) '${set.hardReps} hard',
+    ];
+    return parts.join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PremiumCard(
+      hasShadow: true,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            record.exerciseName,
+            style: AppTypography.titleSmall.copyWith(
+              fontWeight: FontWeight.w700,
+              fontSize: 15,
+            ),
+          ),
+          const SizedBox(height: AppTokens.spaceSm),
+          for (var i = 0; i < record.sets.length; i++)
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 48,
+                    child: Text(
+                      'Set ${i + 1}',
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      '${Achievement.formatWeight(record.sets[i].weightKg)} kg × ${record.sets[i].reps}',
+                      style: AppTypography.labelMedium.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Flexible(
+                    child: Text(
+                      _effortSummary(record.sets[i]),
+                      textAlign: TextAlign.end,
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

@@ -14,10 +14,14 @@ class BodyweightInputCard extends StatefulWidget {
     super.key,
     required this.controller,
     this.onChanged,
+    this.onViewHistory,
   });
 
   final TextEditingController controller;
   final ValueChanged<String>? onChanged;
+
+  /// When set, shows a "View history" link that calls this callback.
+  final VoidCallback? onViewHistory;
 
   @override
   State<BodyweightInputCard> createState() => _BodyweightInputCardState();
@@ -167,6 +171,37 @@ class _BodyweightInputCardState extends State<BodyweightInputCard> {
               ),
             ],
           ),
+          if (widget.onViewHistory != null) ...[
+            const SizedBox(height: AppTokens.spaceSm),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: InkWell(
+                onTap: widget.onViewHistory,
+                borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.show_chart_rounded,
+                        size: 15,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'View history',
+                        style: AppTypography.labelMedium.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

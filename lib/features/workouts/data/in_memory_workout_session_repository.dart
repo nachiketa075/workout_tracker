@@ -1,3 +1,4 @@
+import '../../../core/persistence/app_data_changes.dart';
 import '../domain/models/workout_session.dart';
 import 'workout_session_repository.dart';
 
@@ -21,6 +22,7 @@ class InMemoryWorkoutSessionRepository implements WorkoutSessionRepository {
     } else {
       _sessions.add(session);
     }
+    AppDataChanges.notify();
   }
 
   @override
@@ -179,10 +181,12 @@ class InMemoryWorkoutSessionRepository implements WorkoutSessionRepository {
   @override
   void deleteSession(String id) {
     _sessions.removeWhere((s) => s.id == id);
+    AppDataChanges.notify();
   }
 
   @override
   void clear() {
     _sessions.clear();
+    AppDataChanges.notify();
   }
 }

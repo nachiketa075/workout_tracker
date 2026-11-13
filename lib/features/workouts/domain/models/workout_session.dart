@@ -127,6 +127,43 @@ class WorkoutSession {
   bool hasExercise(String exerciseName) =>
       (exerciseSets[exerciseName]?.isNotEmpty ?? false);
 
+  /// Serializes this session (including all sets) for local storage.
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'date': date.toIso8601String(),
+        'weekday': weekday,
+        'workoutName': workoutName,
+        'dayIdentifier': workoutDayIdentifier,
+        'exerciseSets': {
+          for (final entry in exerciseSets.entries)
+            entry.key: [for (final set in entry.value) set.toJson()],
+        },
+      };
+
+  /// Restores a session previously stored with [toJson].
+  factory WorkoutSession.fromJson(Map<String, dynamic> json) {
+    final rawSets = json['exerciseSets'] as Map<String, dynamic>? ?? const {};
+    return WorkoutSession(
+      id: json['id'] as String,
+      date: DateTime.parse(json['date'] as String),
+      weekday: (json['weekday'] as num).toInt(),
+      workoutName: json['workoutName'] as String,
+      customDayIdentifier: json['dayIdentifier'] as String?,
+      exerciseSets: {
+        for (final entry in rawSets.entries)
+          entry.key: List.unmodifiable(
+            (entry.value as List)
+                .map((s) => WorkoutSet.fromJson(s as Map<String, dynamic>)),
+          ),
+      },
+    );
+  }
+
+  /// Session id used when a workout scheduled on [weekday] is completed on
+  /// [date] (e.g. `session-2026-11-12-4`).
+  static String sessionIdFor(DateTime date, int weekday) =>
+      'session-${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}-$weekday';
+
   static String buildDayIdentifier({
     required int weekday,
     required String workoutName,

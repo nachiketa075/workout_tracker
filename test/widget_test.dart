@@ -20,7 +20,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.calendar_month_outlined));
     await tester.pumpAndSettle();
     expect(find.text('History'), findsWidgets);
-    expect(find.text('No completed workouts recorded yet.'), findsOneWidget);
+    expect(find.text('No workouts yet'), findsOneWidget);
 
     // Tap Progress tab
     await tester.tap(find.byIcon(Icons.trending_up_outlined));
