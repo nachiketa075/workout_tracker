@@ -16,9 +16,11 @@ import '../../../workouts/data/workout_session_repository.dart';
 import '../../../workouts/domain/models/exercise.dart';
 import '../../data/in_memory_log_repository.dart';
 import '../../domain/models/workout_set.dart';
+import '../../domain/services/rest_timer.dart';
 import '../widgets/edit_set_dialog.dart';
 import '../widgets/logged_set_card.dart';
 import '../widgets/rep_effort_breakdown_input.dart';
+import '../widgets/rest_timer_card.dart';
 
 /// Exercise Logging screen supporting weight, total reps, and per-rep
 /// Easy / Medium / Hard effort breakdown with strict sum validation,
@@ -137,6 +139,9 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
       _validationError = null;
       _repository.addSet(widget.exercise.name, newSet);
     });
+    if (RestTimer.instance.autoStart) {
+      RestTimer.instance.start();
+    }
   }
 
   Future<void> _onEditSet(int index, WorkoutSet set) async {
@@ -400,6 +405,8 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: AppTokens.spaceLg),
+              const RestTimerCard(),
               const SizedBox(height: AppTokens.space2xl),
               SectionHeader(
                 title: 'CURRENT SETS (${sets.length})',
