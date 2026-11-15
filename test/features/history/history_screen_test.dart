@@ -135,9 +135,17 @@ void main() {
 
       // Summary: 2 workouts, 6 sets, volume 2×(480+375+480)=2,670 kg.
       expect(find.text('Workouts'), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
+      // Scoped to the summary stats: the calendar also shows day numbers.
+      Finder stat(String label, String value) => find.descendant(
+            of: find.ancestor(
+              of: find.text(label),
+              matching: find.byType(Column),
+            ).first,
+            matching: find.text(value),
+          );
+      expect(stat('Workouts', '2'), findsOneWidget);
       expect(find.text('Sets'), findsOneWidget);
-      expect(find.text('6'), findsOneWidget);
+      expect(stat('Sets', '6'), findsOneWidget);
       expect(find.text('2,670 kg'), findsOneWidget);
 
       // Newest first.
@@ -208,6 +216,8 @@ void main() {
       InMemoryBodyweightRepository.instance.setBodyweight(session.date, 71.5);
 
       await tester.pumpWidget(subject());
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Chest + Shoulders'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Chest + Shoulders'));
       await tester.pumpAndSettle();

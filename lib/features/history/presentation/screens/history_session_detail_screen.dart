@@ -11,6 +11,7 @@ import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../../achievements/data/in_memory_achievement_repository.dart';
 import '../../../achievements/domain/models/achievement.dart';
+import '../../../demo/data/demo_data_service.dart';
 import '../../../logging/domain/models/workout_set.dart';
 import '../../../today/data/in_memory_bodyweight_repository.dart';
 import '../../../workouts/data/in_memory_workout_session_repository.dart';
@@ -24,6 +25,48 @@ class HistorySessionDetailScreen extends StatelessWidget {
   const HistorySessionDetailScreen({super.key, required this.session});
 
   final WorkoutSession session;
+
+  Future<void> _confirmDelete(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete this workout?'),
+        content: Text(
+          '${session.workoutName} on ${HistoryFormats.longDate(session.date)} '
+          'and the personal records earned in it will be removed. '
+          'This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    InMemoryWorkoutSessionRepository.instance.deleteSession(session.id);
+    InMemoryAchievementRepository.instance
+        .removeAchievementsForSession(session.id);
+    // Rebuild every tab (Today, History, Progress) from the updated data.
+    DemoDataService.instance.dataVersion.value++;
+    Navigator.of(context).pop(true);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Deleted ${session.workoutName} workout.'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +98,14 @@ class HistorySessionDetailScreen extends StatelessWidget {
         backgroundColor: AppColors.background,
         elevation: 0,
         leading: BackButton(color: AppColors.textPrimary),
+        actions: [
+          IconButton(
+            tooltip: 'Delete workout',
+            icon: Icon(Icons.delete_outline_rounded, color: AppColors.error),
+            onPressed: () => _confirmDelete(context),
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
       body: MobilePageContainer(
         child: SingleChildScrollView(

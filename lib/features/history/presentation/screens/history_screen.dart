@@ -18,6 +18,7 @@ import '../../../workouts/domain/models/workout_session.dart';
 import '../../domain/session_comparison.dart';
 import 'compare_sessions_screen.dart';
 import 'history_session_detail_screen.dart';
+import '../widgets/workout_calendar.dart';
 
 /// Date and number formatting shared by the history screens.
 abstract final class HistoryFormats {
@@ -149,6 +150,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     onPressed: _openCompare,
                   ),
                 ],
+                const SizedBox(height: AppTokens.spaceXl),
+                const SectionHeader(title: 'Calendar'),
+                FadeSlideIn(
+                  index: 1,
+                  child: WorkoutCalendar(
+                    sessions: sessions,
+                    onOpenSession: _openSession,
+                  ),
+                ),
                 const SizedBox(height: AppTokens.spaceXl),
                 const SectionHeader(title: 'Completed Workouts'),
                 for (var i = 0; i < sessions.length; i++) ...[

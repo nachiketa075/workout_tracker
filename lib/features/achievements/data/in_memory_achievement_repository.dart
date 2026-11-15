@@ -80,6 +80,15 @@ class InMemoryAchievementRepository implements AchievementRepository {
   }
 
   @override
+  void removeAchievementsForSession(String sessionId) {
+    final before = _achievements.length;
+    _achievements.removeWhere((a) => a.sourceSessionId == sessionId);
+    if (_achievements.length != before) {
+      AppDataChanges.notify();
+    }
+  }
+
+  @override
   void clear() {
     _achievements.clear();
     AppDataChanges.notify();
