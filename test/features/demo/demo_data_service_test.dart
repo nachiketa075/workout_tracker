@@ -31,16 +31,16 @@ void main() {
   tearDown(clearAll);
 
   group('DemoDataService.loadSampleData', () {
-    test('creates one scheduled session per day for the 21 days before today',
+    test('creates one scheduled session per day for the 8 weeks before today',
         () {
       final created = DemoDataService.instance.loadSampleData(today: today);
 
-      expect(created, 21);
+      expect(created, DemoDataService.defaultDays);
       final all = sessions.getAllSessions();
-      expect(all, hasLength(21));
+      expect(all, hasLength(DemoDataService.defaultDays));
 
       final expectedDates = {
-        for (var d = 1; d <= 21; d++)
+        for (var d = 1; d <= DemoDataService.defaultDays; d++)
           DateTime(today.year, today.month, today.day - d),
       };
       expect(all.map((s) => s.date).toSet(), expectedDates);
@@ -52,9 +52,12 @@ void main() {
         expect(session.totalSets, greaterThan(0));
       }
 
-      // Each weekday appears exactly three times.
+      // Each weekday appears once per week.
       for (var weekday = 1; weekday <= 7; weekday++) {
-        expect(all.where((s) => s.weekday == weekday), hasLength(3));
+        expect(
+          all.where((s) => s.weekday == weekday),
+          hasLength(DemoDataService.defaultDays ~/ 7),
+        );
       }
     });
 
@@ -107,7 +110,7 @@ void main() {
     test('records a daily bodyweight within a realistic range', () {
       DemoDataService.instance.loadSampleData(today: today);
 
-      for (var d = 1; d <= 21; d++) {
+      for (var d = 1; d <= DemoDataService.defaultDays; d++) {
         final weight = bodyweights
             .getWeightForDate(DateTime(today.year, today.month, today.day - d));
         expect(weight, isNotNull);
@@ -120,7 +123,7 @@ void main() {
 
       final prs = achievements.getAllAchievements();
       expect(prs, isNotEmpty);
-      final firstDay = DateTime(today.year, today.month, today.day - 21);
+      final firstDay = DateTime(today.year, today.month, today.day - DemoDataService.defaultDays);
       for (final pr in prs) {
         expect(pr.date.isAfter(firstDay), isTrue, reason: '$pr');
         expect(pr.date.isBefore(today), isTrue, reason: '$pr');
@@ -166,7 +169,7 @@ void main() {
 
       DemoDataService.instance.loadSampleData(today: today);
 
-      expect(sessions.getAllSessions(), hasLength(21));
+      expect(sessions.getAllSessions(), hasLength(DemoDataService.defaultDays));
       expect(achievements.getAllAchievements(), hasLength(prCount));
     });
 
@@ -236,8 +239,8 @@ void main() {
       await tester.tap(find.text('Load'));
       await tester.pumpAndSettle();
 
-      expect(sessions.getAllSessions(), hasLength(21));
-      expect(find.textContaining('Loaded 21 sample workouts'), findsOneWidget);
+      expect(sessions.getAllSessions(), hasLength(DemoDataService.defaultDays));
+      expect(find.textContaining('Loaded ${DemoDataService.defaultDays} sample workouts'), findsOneWidget);
 
       await tester.tap(find.byIcon(Icons.fitness_center_outlined));
       await tester.pumpAndSettle();

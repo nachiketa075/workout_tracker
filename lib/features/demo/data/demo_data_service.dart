@@ -23,8 +23,8 @@ class DemoDataService {
   DemoDataService._();
   static final DemoDataService instance = DemoDataService._();
 
-  /// Number of past days filled by [loadSampleData] (3 weeks).
-  static const int defaultDays = 21;
+  /// Number of past days filled by [loadSampleData] (8 weeks).
+  static const int defaultDays = 56;
 
   /// Incremented whenever app data is replaced or cleared, so screens that
   /// cache what they read (e.g. tabs kept alive in an `IndexedStack`) can
@@ -102,11 +102,11 @@ class DemoDataService {
     InMemoryLogRepository.instance.clear();
   }
 
-  /// Bodyweight trending from ~72.4 kg down by ~1 kg over three weeks, with a
-  /// small day-to-day wobble.
+  /// Bodyweight trending from ~72.4 kg down by ~1.7 kg over eight weeks,
+  /// with a small day-to-day wobble.
   static double _bodyweightFor(int dayIndex) {
     final wobble = ((dayIndex * 7) % 5 - 2) * 0.1;
-    final value = 72.4 - dayIndex * 0.05 + wobble;
+    final value = 72.4 - dayIndex * 0.03 + wobble;
     return (value * 10).roundToDouble() / 10;
   }
 

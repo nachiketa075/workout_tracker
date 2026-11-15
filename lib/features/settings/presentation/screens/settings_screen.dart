@@ -240,7 +240,7 @@ class _SampleDataCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Try the app with 3 weeks of past workouts',
+            'Try the app with ${DemoDataService.defaultDays ~/ 7} weeks of past workouts',
             style: AppTypography.titleSmall.copyWith(
               fontWeight: FontWeight.w600,
               fontSize: 15,

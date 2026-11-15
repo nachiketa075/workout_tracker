@@ -154,7 +154,7 @@ void main() {
       expect(clipboard, isNotNull);
       final data = jsonDecode(clipboard!) as Map<String, dynamic>;
       expect(data['app'], 'workout_tracker');
-      expect((data['sessions'] as List).length, 21);
+      expect((data['sessions'] as List).length, DemoDataService.defaultDays);
       expect(find.textContaining('Backup copied'), findsOneWidget);
     });
 
@@ -174,8 +174,8 @@ void main() {
       await tester.tap(find.text('Restore'));
       await tester.pumpAndSettle();
 
-      expect(sessions.getAllSessions(), hasLength(21));
-      expect(find.textContaining('Restored 21 workouts'), findsOneWidget);
+      expect(sessions.getAllSessions(), hasLength(DemoDataService.defaultDays));
+      expect(find.textContaining('Restored ${DemoDataService.defaultDays} workouts'), findsOneWidget);
     });
 
     testWidgets('Restoring invalid text shows an error and keeps data',
@@ -193,7 +193,7 @@ void main() {
       await tester.tap(find.text('Restore'));
       await tester.pumpAndSettle();
 
-      expect(sessions.getAllSessions(), hasLength(21));
+      expect(sessions.getAllSessions(), hasLength(DemoDataService.defaultDays));
       expect(find.textContaining('Nothing changed'), findsOneWidget);
     });
   });

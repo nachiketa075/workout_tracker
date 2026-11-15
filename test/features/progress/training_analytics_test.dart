@@ -151,7 +151,7 @@ void main() {
       expect(find.text('Analytics preview'), findsNothing);
       expect(find.text('Day streak'), findsOneWidget);
       // Sample data covers every day up to yesterday.
-      expect(find.text('21'), findsOneWidget);
+      expect(find.text('${DemoDataService.defaultDays}'), findsWidgets);
       expect(find.text('Weekly volume'), findsOneWidget);
       expect(find.text('This wk'), findsOneWidget);
       expect(find.text('Top strength gains'), findsOneWidget);
