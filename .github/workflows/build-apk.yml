@@ -27,6 +27,31 @@ jobs:
 
       - run: flutter pub get
 
+      # Uses a permanent signing key when the repository has the secrets
+      # ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD (optional:
+      # ANDROID_KEY_ALIAS, default "upload"; ANDROID_KEY_PASSWORD, default
+      # the keystore password). Without them, builds use a throwaway debug
+      # key, so a new APK may not install over an older one.
+      - name: Set up release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::warning::No signing secrets set; using a temporary debug key."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+          {
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyPassword=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            echo "keyAlias=${KEY_ALIAS:-upload}"
+            echo "storeFile=upload-keystore.jks"
+          } > android/key.properties
+          echo "Release signing configured."
+
       # One APK per CPU type instead of a single "fat" APK holding all of
       # them: each download is roughly a third of the size.
       - run: flutter build apk --release --split-per-abi
