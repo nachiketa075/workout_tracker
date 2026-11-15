@@ -14,10 +14,12 @@ import '../../../progress/presentation/widgets/exercise_progress_section.dart';
 import '../../../workouts/data/in_memory_workout_session_repository.dart';
 import '../../../workouts/data/workout_session_repository.dart';
 import '../../../workouts/domain/models/exercise.dart';
+import '../../../workouts/domain/models/workout_session.dart';
 import '../../data/in_memory_log_repository.dart';
 import '../../domain/models/workout_set.dart';
 import '../../domain/services/rest_timer.dart';
 import '../widgets/edit_set_dialog.dart';
+import '../widgets/last_time_sets.dart';
 import '../widgets/logged_set_card.dart';
 import '../widgets/rep_effort_breakdown_input.dart';
 import '../widgets/rest_timer_card.dart';
@@ -87,6 +89,40 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
     _mediumController.dispose();
     _hardController.dispose();
     super.dispose();
+  }
+
+  /// Most recent completed session before today that included this
+  /// exercise, used for the "Last time" quick-fill.
+  WorkoutSession? _lastSessionWithExercise() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final repo =
+        widget.sessionRepository ?? InMemoryWorkoutSessionRepository.instance;
+    final newestFirst = List<WorkoutSession>.from(repo.getAllSessions())
+      ..sort((a, b) => b.date.compareTo(a.date));
+    for (final session in newestFirst) {
+      final day = DateTime(
+        session.date.year,
+        session.date.month,
+        session.date.day,
+      );
+      if (day.isBefore(today) && session.hasExercise(widget.exercise.name)) {
+        return session;
+      }
+    }
+    return null;
+  }
+
+  /// Fills the inputs with a set from last time.
+  void _fillFromSet(WorkoutSet set) {
+    final w = set.weightKg;
+    _weightController.text =
+        w % 1 == 0 ? w.toInt().toString() : w.toString();
+    _repsController.text = '${set.reps}';
+    _easyController.text = '${set.easyReps}';
+    _mediumController.text = '${set.mediumReps}';
+    _hardController.text = '${set.hardReps}';
+    _onInputChanged();
   }
 
   void _onInputChanged() {
@@ -192,6 +228,7 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
         ? '${sets.length} ${sets.length == 1 ? 'set' : 'sets'} logged'
         : 'No sets logged';
     final totalRepsInput = int.tryParse(_repsController.text.trim()) ?? 0;
+    final lastSession = _lastSessionWithExercise();
     final progressData = ExerciseProgressCalculator.instance
         .calculateFromRepository(
       exerciseName: widget.exercise.name,
@@ -316,6 +353,17 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
                       useMicroLabel: true,
                       padding: EdgeInsets.only(bottom: AppTokens.spaceMd),
                     ),
+                    if (lastSession != null) ...[
+                      LastTimeSets(
+                        sets: lastSession.getSetsForExercise(
+                          widget.exercise.name,
+                        ),
+                        date: lastSession.date,
+                        nextIndex: sets.length,
+                        onPick: _fillFromSet,
+                      ),
+                      const SizedBox(height: AppTokens.spaceLg),
+                    ],
                     Row(
                       children: [
                         Expanded(
