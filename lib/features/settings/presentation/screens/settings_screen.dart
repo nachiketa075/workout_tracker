@@ -9,6 +9,7 @@ import '../../../../core/widgets/premium_card.dart';
 import '../../../../core/widgets/screen_top_header.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../demo/data/demo_data_service.dart';
+import '../widgets/backup_card.dart';
 
 /// Settings screen matching the clean light mobile design system while preserving
 /// the global Black & White grayscale toggle.
@@ -89,6 +90,11 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ),
                   ),
+                  const SizedBox(height: AppTokens.spaceXl),
+
+                  // Backup Section
+                  const SectionHeader(title: 'Backup & Restore'),
+                  const BackupCard(),
                   const SizedBox(height: AppTokens.spaceXl),
 
                   // Sample Data Section

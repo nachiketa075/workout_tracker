@@ -91,7 +91,84 @@ class PersistenceService {
         },
       };
 
-  void _restore(Map<String, dynamic> data) {
+  /// Copy of all app data as readable JSON, for the user to keep as a backup.
+  String exportBackup({DateTime? now}) {
+    final data = {
+      'app': backupAppId,
+      'exportedAt': (now ?? DateTime.now()).toIso8601String(),
+      ..._snapshot(),
+    };
+    return const JsonEncoder.withIndent(' ').convert(data);
+  }
+
+  /// Replaces all app data with a backup made by [exportBackup] and saves it.
+  ///
+  /// The whole backup is validated before anything is changed, so a damaged
+  /// or unrelated text throws a [FormatException] and leaves current data
+  /// untouched.
+  Future<BackupSummary> importBackup(String text) async {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(text.trim());
+    } on FormatException {
+      throw const FormatException('This is not a Workout Tracker backup.');
+    }
+    if (decoded is! Map<String, dynamic> ||
+        decoded['app'] != backupAppId ||
+        decoded['sessions'] is! List) {
+      throw const FormatException('This is not a Workout Tracker backup.');
+    }
+    final _ParsedData parsed;
+    try {
+      parsed = _parse(decoded);
+    } catch (_) {
+      throw const FormatException(
+        'The backup is incomplete or damaged. Copy it again in full.',
+      );
+    }
+    _apply(parsed);
+    await saveNow();
+    return BackupSummary(
+      workouts: parsed.sessions.length,
+      bodyweights: parsed.bodyweights.length,
+      records: parsed.achievements.length,
+    );
+  }
+
+  /// Identifies backups made by this app.
+  static const String backupAppId = 'workout_tracker';
+
+  void _restore(Map<String, dynamic> data) => _apply(_parse(data));
+
+  /// Converts stored JSON into models without touching the repositories, so
+  /// a parse error cannot leave the app half-restored.
+  _ParsedData _parse(Map<String, dynamic> data) {
+    final rawLogs = data['logs'] as Map<String, dynamic>? ?? const {};
+    return _ParsedData(
+      sessions: [
+        for (final raw in data['sessions'] as List? ?? const [])
+          WorkoutSession.fromJson(raw as Map<String, dynamic>),
+      ],
+      achievements: [
+        for (final raw in data['achievements'] as List? ?? const [])
+          Achievement.fromJson(raw as Map<String, dynamic>),
+      ],
+      bodyweights: [
+        for (final raw in data['bodyweights'] as List? ?? const [])
+          BodyweightEntry.fromJson(raw as Map<String, dynamic>),
+      ],
+      logs: {
+        for (final entry in rawLogs.entries)
+          entry.key: [
+            for (final rawSet in entry.value as List)
+              WorkoutSet.fromJson(rawSet as Map<String, dynamic>),
+          ],
+      },
+      blackAndWhite: data['blackAndWhite'] as bool? ?? false,
+    );
+  }
+
+  void _apply(_ParsedData data) {
     _restoring = true;
     try {
       final sessions = InMemoryWorkoutSessionRepository.instance;
@@ -104,31 +181,17 @@ class PersistenceService {
       bodyweights.clear();
       logs.clear();
 
-      for (final raw in data['sessions'] as List? ?? const []) {
-        sessions.saveSession(
-          WorkoutSession.fromJson(raw as Map<String, dynamic>),
-        );
-      }
-      for (final raw in data['achievements'] as List? ?? const []) {
-        achievements.addAchievement(
-          Achievement.fromJson(raw as Map<String, dynamic>),
-        );
-      }
-      for (final raw in data['bodyweights'] as List? ?? const []) {
-        final entry = BodyweightEntry.fromJson(raw as Map<String, dynamic>);
+      data.sessions.forEach(sessions.saveSession);
+      data.achievements.forEach(achievements.addAchievement);
+      for (final entry in data.bodyweights) {
         bodyweights.setBodyweight(entry.date, entry.weightKg);
       }
-      final rawLogs = data['logs'] as Map<String, dynamic>? ?? const {};
-      for (final entry in rawLogs.entries) {
-        for (final rawSet in entry.value as List) {
-          logs.addSet(
-            entry.key,
-            WorkoutSet.fromJson(rawSet as Map<String, dynamic>),
-          );
+      for (final entry in data.logs.entries) {
+        for (final set in entry.value) {
+          logs.addSet(entry.key, set);
         }
       }
-      ThemeNotifier.instance
-          .setBlackAndWhite(data['blackAndWhite'] as bool? ?? false);
+      ThemeNotifier.instance.setBlackAndWhite(data.blackAndWhite);
     } finally {
       _restoring = false;
     }
@@ -143,4 +206,34 @@ class PersistenceService {
       AppDataChanges.listener = null;
     }
   }
+}
+
+/// What a restored backup contained.
+@immutable
+class BackupSummary {
+  const BackupSummary({
+    required this.workouts,
+    required this.bodyweights,
+    required this.records,
+  });
+
+  final int workouts;
+  final int bodyweights;
+  final int records;
+}
+
+class _ParsedData {
+  const _ParsedData({
+    required this.sessions,
+    required this.achievements,
+    required this.bodyweights,
+    required this.logs,
+    required this.blackAndWhite,
+  });
+
+  final List<WorkoutSession> sessions;
+  final List<Achievement> achievements;
+  final List<BodyweightEntry> bodyweights;
+  final Map<String, List<WorkoutSet>> logs;
+  final bool blackAndWhite;
 }
