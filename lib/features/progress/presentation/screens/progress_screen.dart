@@ -14,6 +14,9 @@ import '../../../achievements/presentation/screens/achievements_screen.dart';
 import '../../../bodyweight/domain/bodyweight_stats.dart';
 import '../../../bodyweight/presentation/screens/bodyweight_history_screen.dart';
 import '../../../today/data/in_memory_bodyweight_repository.dart';
+import '../../../workouts/data/in_memory_workout_session_repository.dart';
+import '../../domain/services/training_analytics.dart';
+import '../widgets/training_analytics_section.dart';
 
 /// Progress screen featuring future analytics placeholder and entry to
 /// chronological Personal Record Achievements.
@@ -34,6 +37,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final analytics = TrainingAnalytics.from(
+      InMemoryWorkoutSessionRepository.instance.getAllSessions(),
+    );
     final prCount = InMemoryAchievementRepository.instance
         .getAllAchievements()
         .length;
@@ -108,11 +114,16 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 child: _BodyweightCard(onTap: _openBodyweight),
               ),
               const SizedBox(height: AppTokens.spaceLg),
-              const EmptyStateView(
-                icon: Icons.trending_up_rounded,
-                title: 'Analytics preview',
-                message: 'Progress analytics will appear here.',
-              ),
+              if (analytics.isEmpty)
+                const EmptyStateView(
+                  icon: Icons.trending_up_rounded,
+                  title: 'Analytics preview',
+                  message: 'Progress analytics will appear here.',
+                )
+              else ...[
+                const SizedBox(height: AppTokens.spaceSm),
+                TrainingAnalyticsSection(analytics: analytics),
+              ],
             ],
           ),
         ),
