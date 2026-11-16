@@ -9,6 +9,8 @@ class DailyWorkout {
     required this.dayName,
     required this.title,
     required this.exercises,
+    this.isRestDay = false,
+    this.previousTitles = const [],
   });
 
   /// 1-based ISO weekday matching DateTime: 1 = Monday ... 7 = Sunday.
@@ -23,6 +25,14 @@ class DailyWorkout {
   /// Predefined list of exercises in exact execution order.
   final List<Exercise> exercises;
 
+  /// Whether this is a recovery day with no compulsory training. Any
+  /// exercises listed on a rest day are optional extras.
+  final bool isRestDay;
+
+  /// Earlier titles of this routine. Completed sessions are saved under the
+  /// title in use at the time, so these keep older history matched.
+  final List<String> previousTitles;
+
   /// Number of exercises in this routine.
   int get exerciseCount => exercises.length;
 
@@ -34,10 +44,19 @@ class DailyWorkout {
           weekday == other.weekday &&
           dayName == other.dayName &&
           title == other.title &&
-          listEquals(exercises, other.exercises);
+          listEquals(exercises, other.exercises) &&
+          isRestDay == other.isRestDay &&
+          listEquals(previousTitles, other.previousTitles);
 
   @override
-  int get hashCode => Object.hash(weekday, dayName, title, Object.hashAll(exercises));
+  int get hashCode => Object.hash(
+        weekday,
+        dayName,
+        title,
+        Object.hashAll(exercises),
+        isRestDay,
+        Object.hashAll(previousTitles),
+      );
 
   @override
   String toString() =>

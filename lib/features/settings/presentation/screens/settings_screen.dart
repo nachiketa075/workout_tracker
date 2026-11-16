@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/persistence/persistence_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -97,9 +98,9 @@ class SettingsScreen extends StatelessWidget {
                   const BackupCard(),
                   const SizedBox(height: AppTokens.spaceXl),
 
-                  // Sample Data Section
-                  const SectionHeader(title: 'Sample Data'),
-                  const _SampleDataCard(),
+                  // Reset Data Section
+                  const SectionHeader(title: 'Reset Data'),
+                  const _ResetDataCard(),
                   const SizedBox(height: AppTokens.spaceXl),
 
                   // App Information Section
@@ -158,10 +159,9 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// Lets the user fill the app with three weeks of sample workouts, or wipe
-/// all data, to try every screen without logging weeks of training.
-class _SampleDataCard extends StatelessWidget {
-  const _SampleDataCard();
+/// Lets the user wipe all data to reset the app.
+class _ResetDataCard extends StatelessWidget {
+  const _ResetDataCard();
 
   Future<bool> _confirm(
     BuildContext context, {
@@ -189,28 +189,6 @@ class _SampleDataCard extends StatelessWidget {
     return result ?? false;
   }
 
-  Future<void> _onLoad(BuildContext context) async {
-    final confirmed = await _confirm(
-      context,
-      title: 'Load sample data?',
-      message:
-          'This replaces everything in the app with ${DemoDataService.defaultDays} days of sample workouts, bodyweight check-ins and personal records. Today is left empty for you to log.',
-      confirmLabel: 'Load',
-    );
-    if (!confirmed || !context.mounted) return;
-
-    final messenger = ScaffoldMessenger.of(context);
-    final count = DemoDataService.instance.loadSampleData();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          'Loaded $count sample workouts. Open History or Today to see them.',
-        ),
-        duration: const Duration(seconds: 3),
-      ),
-    );
-  }
-
   Future<void> _onClear(BuildContext context) async {
     final confirmed = await _confirm(
       context,
@@ -222,13 +200,44 @@ class _SampleDataCard extends StatelessWidget {
     if (!confirmed || !context.mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
+    final error = await _beforeReplacing();
+    if (error != null) {
+      _report(messenger, error);
+      return;
+    }
     DemoDataService.instance.clearAllData();
-    messenger.showSnackBar(
-      const SnackBar(
-        content: Text('All data cleared.'),
-        duration: Duration(seconds: 2),
-      ),
-    );
+    _report(messenger, await _saved('All data cleared.'));
+  }
+
+  /// Keeps a private safety copy of the current data. Returns an error
+  /// message if that failed (and the action should not go ahead).
+  Future<String?> _beforeReplacing() async {
+    try {
+      await PersistenceService.instance.keepSafetyBackup();
+      return null;
+    } catch (error) {
+      return 'Nothing changed: a safety copy of your data could not be kept '
+          '(${PersistenceService.describeError(error)}).';
+    }
+  }
+
+  /// [success] once the change is saved, otherwise what went wrong.
+  Future<String> _saved(String success) async {
+    try {
+      await PersistenceService.instance.saveNow();
+      return success;
+    } catch (error) {
+      return 'Not saved yet: ${PersistenceService.describeError(error)} '
+          'It will retry automatically.';
+    }
+  }
+
+  void _report(ScaffoldMessengerState messenger, String message) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), duration: const Duration(seconds: 3)),
+      );
   }
 
   @override
@@ -240,7 +249,7 @@ class _SampleDataCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Try the app with ${DemoDataService.defaultDays ~/ 7} weeks of past workouts',
+            'Reset all workout data',
             style: AppTypography.titleSmall.copyWith(
               fontWeight: FontWeight.w600,
               fontSize: 15,
@@ -248,18 +257,12 @@ class _SampleDataCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Fills history, progress charts, personal records and suggestions with realistic sample training. This replaces everything currently saved in the app.',
+            'Permanently deletes every workout, logged set, personal record and bodyweight entry from this device.',
             style: AppTypography.bodySmall.copyWith(
               color: AppColors.textMuted,
             ),
           ),
           const SizedBox(height: AppTokens.spaceMd),
-          PremiumButton(
-            label: 'Load sample data',
-            icon: Icons.auto_awesome_rounded,
-            onPressed: () => _onLoad(context),
-          ),
-          const SizedBox(height: AppTokens.spaceSm),
           PremiumButton(
             label: 'Clear all data',
             icon: Icons.delete_outline_rounded,

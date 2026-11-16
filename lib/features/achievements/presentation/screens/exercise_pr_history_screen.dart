@@ -10,6 +10,7 @@ import '../../../../core/widgets/status_chip.dart';
 import '../../data/achievement_repository.dart';
 import '../../data/in_memory_achievement_repository.dart';
 import '../../domain/models/achievement.dart';
+import '../widgets/pr_type_badge.dart';
 
 /// Detail screen showing the full immutable chronological PR timeline for a
 /// single exercise, keeping earlier PRs visible alongside the latest PR.
@@ -76,6 +77,7 @@ class ExercisePrHistoryScreen extends StatelessWidget {
               const SizedBox(height: AppTokens.spaceLg),
               ScreenTopHeader(
                 eyebrow: 'PR HISTORY',
+                subtitle: 'Every personal record, newest first',
                 title: exerciseName,
               ),
               const SizedBox(height: AppTokens.spaceXl),
@@ -84,13 +86,15 @@ class ExercisePrHistoryScreen extends StatelessWidget {
                   icon: Icons.emoji_events_outlined,
                   title: 'No PR history yet',
                   message:
-                      'Complete sessions beating a prior baseline to build PR history for this exercise.',
+                      'Beat this exercise’s previous best weight, reps or set '
+                      'volume in a completed workout to start its PR history.',
                 )
               else
                 for (var i = 0; i < records.length; i++)
                   _ExercisePrTimelineCard(
                     achievement: records[i],
                     isLatest: i == 0,
+                    isLast: i == records.length - 1,
                   ),
             ],
           ),
@@ -100,70 +104,114 @@ class ExercisePrHistoryScreen extends StatelessWidget {
   }
 }
 
+/// One milestone on the timeline: a dot and rail on the left, then the
+/// date, the record and the previous best. The newest record is highlighted.
 class _ExercisePrTimelineCard extends StatelessWidget {
   const _ExercisePrTimelineCard({
     required this.achievement,
     required this.isLatest,
+    required this.isLast,
   });
 
   final Achievement achievement;
   final bool isLatest;
+  final bool isLast;
+
+  static const double _railWidth = 22;
+  static const double _dotSize = 12;
 
   @override
   Widget build(BuildContext context) {
-    return PremiumCard(
-      hasShadow: true,
-      margin: const EdgeInsets.only(bottom: AppTokens.spaceMd),
-      padding: AppTokens.cardPadding,
-      borderRadius: AppTokens.radiusLg,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: AppTokens.spaceSm,
-            runSpacing: AppTokens.spaceXs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              StatusChip(
-                label: isLatest ? 'NEW PR' : 'Previous PR',
-                color: isLatest ? AppColors.success : AppColors.textSecondary,
-                backgroundColor: isLatest
-                    ? AppColors.successContainer
-                    : AppColors.surfaceElevated,
-                showBorder: !isLatest,
-              ),
-              StatusChip(
-                label: achievement.type.label,
-                color: AppColors.primary,
-                backgroundColor: AppColors.primaryContainer,
-              ),
-            ],
-          ),
-          const SizedBox(height: AppTokens.spaceSm + 2),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  achievement.performanceSummary,
-                  style: AppTypography.titleLarge.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
+          SizedBox(
+            width: _railWidth,
+            child: Column(
+              children: [
+                const SizedBox(height: 20),
+                Container(
+                  width: _dotSize,
+                  height: _dotSize,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isLatest ? AppColors.success : AppColors.surface,
+                    border: Border.all(
+                      color: isLatest ? AppColors.success : AppColors.border,
+                      width: 2,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: AppTokens.spaceSm),
-              Text(
-                achievement.formattedDate,
-                style: AppTypography.labelMedium.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
+                if (!isLast)
+                  Expanded(
+                    child: Container(width: 2, color: AppColors.border),
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(height: AppTokens.spaceXs),
-          Text(
-            'Previous: ${achievement.previousBest}',
-            style: AppTypography.bodySmall.copyWith(
-              color: AppColors.textMuted,
+          const SizedBox(width: AppTokens.spaceSm),
+          Expanded(
+            child: PremiumCard(
+              hasShadow: true,
+              margin: const EdgeInsets.only(bottom: AppTokens.spaceMd),
+              padding: AppTokens.compactCardPadding,
+              borderRadius: AppTokens.radiusLg,
+              borderColor: isLatest ? AppColors.success.withAlpha(110) : null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          achievement.formattedDate,
+                          style: AppTypography.labelMedium.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppTokens.spaceSm),
+                      StatusChip(
+                        label: isLatest ? 'NEW PR' : 'Previous PR',
+                        fontSize: 10.5,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        color: isLatest
+                            ? AppColors.onPrimary
+                            : AppColors.textSecondary,
+                        backgroundColor: isLatest
+                            ? AppColors.success
+                            : AppColors.surfaceElevated,
+                        showBorder: !isLatest,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    achievement.performanceSummary,
+                    style: AppTypography.metricValue.copyWith(fontSize: 21),
+                  ),
+                  const SizedBox(height: AppTokens.spaceSm),
+                  Wrap(
+                    spacing: AppTokens.spaceSm,
+                    runSpacing: AppTokens.spaceXs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      PrTypeBadge(type: achievement.type),
+                      Text(
+                        'Previous: ${achievement.previousBest}',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ],

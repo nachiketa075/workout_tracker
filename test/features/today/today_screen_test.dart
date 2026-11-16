@@ -6,6 +6,7 @@ import 'package:workout_tracker/features/logging/data/in_memory_log_repository.d
 import 'package:workout_tracker/features/logging/domain/models/workout_set.dart';
 import 'package:workout_tracker/features/today/data/in_memory_bodyweight_repository.dart';
 import 'package:workout_tracker/features/today/presentation/screens/today_screen.dart';
+import 'package:workout_tracker/features/today/presentation/widgets/exercise_card.dart';
 import 'package:workout_tracker/features/workouts/data/in_memory_workout_session_repository.dart';
 import 'package:workout_tracker/features/workouts/domain/models/workout_session.dart';
 
@@ -33,34 +34,77 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Back + Forearms'), findsOneWidget);
-      expect(find.text('7 exercises'), findsOneWidget);
+      // 6 exercises + 2 daily optional extras.
+      expect(find.text('8 exercises'), findsOneWidget);
       expect(find.textContaining('Monday'), findsOneWidget);
 
-      expect(find.text('Pull-Ups'), findsOneWidget);
-      expect(find.text('OPTIONAL'), findsOneWidget);
-      expect(find.text('Lats / Upper Back'), findsOneWidget);
-
-      expect(find.text('Deadlift'), findsOneWidget);
-      expect(find.text('Back / Posterior Chain'), findsOneWidget);
+      // Deadlift is the first card.
+      final firstCard =
+          tester.widget<ExerciseCard>(find.byType(ExerciseCard).first);
+      expect(firstCard.index, 1);
+      expect(firstCard.exercise.name, 'Deadlift');
+      expect(
+        find.text(
+          'PRIMARY: Gluteus Maximus (Glutes), Hamstrings, Spinal Erectors (Lower Back)',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('3 Sets × 3–5 Reps'), findsOneWidget);
+      expect(
+        find.text('Technique-focused. Go heavy only after medical clearance.'),
+        findsOneWidget,
+      );
 
       expect(find.text('Lat Pulldown'), findsOneWidget);
-      expect(find.text('Seated Row'), findsOneWidget);
+      expect(find.text('Chest-Supported Dumbbell Row'), findsOneWidget);
+      expect(find.text('Seated Row'), findsNothing);
       expect(find.text('Straight-Arm Pulldown'), findsOneWidget);
       expect(find.text('Wrist Curl'), findsOneWidget);
       expect(find.text('Reverse Wrist Curl'), findsOneWidget);
+
+      // Daily optional exercises, each shown once and tagged OPTIONAL.
+      expect(find.text('Push-Ups'), findsOneWidget);
+      expect(find.text('Pull-Ups'), findsOneWidget);
+      expect(find.text('OPTIONAL'), findsNWidgets(2));
+      expect(find.text('Suggested: 1 Set × 10–15 Reps'), findsOneWidget);
+      expect(find.text('Suggested: 1 Set × 3–5 Reps'), findsOneWidget);
     });
 
-    testWidgets('renders Tuesday workout and does not show OPTIONAL badge',
+    testWidgets(
+        'renders Tuesday cards with sets × reps, intensity and targets',
         (WidgetTester tester) async {
       final tuesday = DateTime(2026, 11, 10);
       await tester.pumpWidget(createTestSubject(selectedDate: tuesday));
       await tester.pumpAndSettle();
 
       expect(find.text('Chest + Shoulders'), findsOneWidget);
-      expect(find.text('6 exercises'), findsOneWidget);
+      expect(find.text('8 exercises'), findsOneWidget);
       expect(find.text('Incline Dumbbell Press'), findsOneWidget);
+      expect(find.text('Incline Smith Machine Press'), findsNothing);
       expect(find.text('Flat Bench Press'), findsOneWidget);
-      expect(find.text('OPTIONAL'), findsNothing);
+
+      expect(find.text('3 Sets × 6–10 Reps'), findsOneWidget);
+      expect(find.text('2 Sets × 8–12 Reps'), findsOneWidget);
+      expect(find.text('3 Sets × 12–20 Reps'), findsOneWidget);
+      expect(
+        find.text(
+          'PRIMARY: Upper Chest (Clavicular Head of Pectoralis Major)',
+        ),
+        findsOneWidget,
+      );
+
+      // Intensity tags: 1 heavy, 3 moderate (incl. none optional), 2 light,
+      // plus the two optional extras (moderate).
+      expect(find.text('HEAVY'), findsOneWidget);
+      expect(find.text('MODERATE'), findsNWidgets(5));
+      expect(find.text('LIGHT'), findsNWidgets(2));
+      expect(
+        find.text('SECONDARY: Anterior Deltoids (Front Delts), Triceps'),
+        findsWidgets,
+      );
+
+      // Only the two daily optional exercises are tagged OPTIONAL.
+      expect(find.text('OPTIONAL'), findsNWidgets(2));
     });
 
     testWidgets(
@@ -257,11 +301,100 @@ void main() {
         110.0,
       );
 
+      // Optional exercises were skipped and did not block completion.
+      expect(allSessions.first.exerciseSets.containsKey('Push-Ups'), isFalse);
+      expect(allSessions.first.exerciseSets.containsKey('Pull-Ups'), isFalse);
+
       final achievements =
           InMemoryAchievementRepository.instance.getAllAchievements();
       expect(achievements.length, 1);
       expect(achievements.first.exerciseName, 'Deadlift');
       expect(achievements.first.weightKg, 110.0);
+    });
+
+    testWidgets('sets logged for an optional exercise are saved normally',
+        (WidgetTester tester) async {
+      final thursday = DateTime(2026, 11, 12);
+      InMemoryLogRepository.instance.addSet(
+        'Push-Ups',
+        const WorkoutSet(
+          id: 'pu-today',
+          weightKg: 0,
+          reps: 12,
+          easyReps: 6,
+          mediumReps: 4,
+          hardReps: 2,
+        ),
+      );
+
+      await tester.pumpWidget(createTestSubject(selectedDate: thursday));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 set logged'), findsOneWidget);
+
+      final completeButton =
+          find.widgetWithText(ElevatedButton, 'Complete Workout');
+      await tester.ensureVisible(completeButton);
+      await tester.tap(completeButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Workout Completed ✓'), findsOneWidget);
+      final session =
+          InMemoryWorkoutSessionRepository.instance.getAllSessions().single;
+      expect(session.workoutName, 'Legs + Abs');
+      expect(session.exerciseSets['Push-Ups']!.single.reps, 12);
+    });
+
+    testWidgets('Sunday is a rest day with only optional extras',
+        (WidgetTester tester) async {
+      final sunday = DateTime(2026, 11, 15);
+      await tester.pumpWidget(createTestSubject(selectedDate: sunday));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Complete Rest'), findsOneWidget);
+      expect(find.text('Rest day'), findsOneWidget);
+      expect(find.text('Recovery day'), findsOneWidget);
+      expect(find.text('OPTIONAL EXTRAS'), findsOneWidget);
+      expect(find.text("TODAY'S WORKOUT"), findsNothing);
+      expect(find.text('OPTIONAL'), findsNWidgets(2));
+
+      final cards = tester
+          .widgetList<ExerciseCard>(find.byType(ExerciseCard))
+          .map((c) => c.exercise);
+      expect(cards.map((e) => e.name), ['Push-Ups', 'Pull-Ups']);
+      expect(cards.every((e) => e.isOptional), isTrue);
+    });
+
+    testWidgets(
+        'Thursday comparisons still find sessions saved under the old "Legs" title',
+        (WidgetTester tester) async {
+      InMemoryWorkoutSessionRepository.instance.saveSession(
+        WorkoutSession(
+          id: 'thu-prev',
+          date: DateTime(2026, 11, 5),
+          weekday: DateTime.thursday,
+          workoutName: 'Legs',
+          exerciseSets: {
+            'Barbell Back Squat': const [
+              WorkoutSet(
+                id: 'sq-prev',
+                weightKg: 90,
+                reps: 6,
+                easyReps: 2,
+                mediumReps: 3,
+                hardReps: 1,
+              ),
+            ],
+          },
+        ),
+      );
+
+      final thursday = DateTime(2026, 11, 12);
+      await tester.pumpWidget(createTestSubject(selectedDate: thursday));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Legs + Abs'), findsOneWidget);
+      expect(find.text('90 kg × 6 (1 set)'), findsOneWidget);
     });
   });
 }

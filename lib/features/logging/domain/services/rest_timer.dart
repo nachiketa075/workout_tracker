@@ -1,6 +1,8 @@
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../../../core/persistence/app_data_changes.dart';
+
 /// App-wide rest countdown between sets.
 ///
 /// Stores the moment the rest ends rather than counting ticks, so the time
@@ -56,6 +58,7 @@ class RestTimer extends ChangeNotifier {
   /// Chooses a preset; restarts the countdown if one is running.
   void selectPreset(int seconds) {
     _presetSeconds = seconds;
+    AppDataChanges.notify();
     if (isActive) {
       start();
     } else {
@@ -114,6 +117,13 @@ class RestTimer extends ChangeNotifier {
     _finished = true;
     notifyListeners();
     return true;
+  }
+
+  /// Applies saved preferences without counting as a user change.
+  void restorePreferences({required int seconds, required bool autoStart}) {
+    if (seconds > 0) _presetSeconds = seconds;
+    this.autoStart = autoStart;
+    notifyListeners();
   }
 
   /// Restores defaults (tests only).

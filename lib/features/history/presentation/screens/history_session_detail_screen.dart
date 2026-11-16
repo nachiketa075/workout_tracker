@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/persistence/persistence_service.dart';
 import '../../../../core/animations/fade_slide_in.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
@@ -52,18 +53,27 @@ class HistorySessionDetailScreen extends StatelessWidget {
     if (confirmed != true || !context.mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
     InMemoryWorkoutSessionRepository.instance.deleteSession(session.id);
     InMemoryAchievementRepository.instance
         .removeAchievementsForSession(session.id);
     // Rebuild every tab (Today, History, Progress) from the updated data.
     DemoDataService.instance.dataVersion.value++;
-    Navigator.of(context).pop(true);
+    String message = 'Deleted ${session.workoutName} workout.';
+    try {
+      await PersistenceService.instance.saveNow();
+    } catch (error) {
+      message = 'Deleted here, but not saved yet: '
+          '${PersistenceService.describeError(error)} It will retry '
+          'automatically.';
+    }
+    navigator.pop(true);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Deleted ${session.workoutName} workout.'),
-          duration: const Duration(seconds: 2),
+          content: Text(message),
+          duration: const Duration(seconds: 3),
         ),
       );
   }

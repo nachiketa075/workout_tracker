@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../../core/persistence/persistence_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -131,7 +132,7 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
     });
   }
 
-  void _onAddSet() {
+  Future<void> _onAddSet() async {
     final weightText = _weightController.text.replaceAll(',', '.').trim();
     final repsText = _repsController.text.trim();
 
@@ -178,6 +179,28 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
     if (RestTimer.instance.autoStart) {
       RestTimer.instance.start();
     }
+    await _saveOrWarn();
+  }
+
+  /// Saves right away; tells the user if the device could not store it.
+  /// Returns whether the save was confirmed.
+  Future<bool> _saveOrWarn() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await PersistenceService.instance.saveNow();
+      return true;
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Not saved yet: ${PersistenceService.describeError(error)} '
+            'It will retry automatically.',
+          ),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+      return false;
+    }
   }
 
   Future<void> _onEditSet(int index, WorkoutSet set) async {
@@ -195,14 +218,17 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
       setState(() {
         _repository.updateSet(widget.exercise.name, updated);
       });
+      await _saveOrWarn();
     }
   }
 
-  void _onDeleteSet(String setId) {
+  Future<void> _onDeleteSet(String setId) async {
+    final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _repository.deleteSet(widget.exercise.name, setId);
     });
-    ScaffoldMessenger.of(context).showSnackBar(
+    if (!await _saveOrWarn()) return;
+    messenger.showSnackBar(
       const SnackBar(
         content: Text('Set deleted.'),
         duration: Duration(seconds: 1),

@@ -54,11 +54,15 @@ class TrainingAnalytics {
   });
 
   /// Builds analytics from completed [sessions] relative to [today].
+  ///
+  /// [restWeekdays] (1 = Monday … 7 = Sunday) are scheduled rest days: when
+  /// nothing was logged on one, it neither breaks nor extends a streak.
   factory TrainingAnalytics.from(
     List<WorkoutSession> sessions, {
     DateTime? today,
     int weekCount = 8,
     int maxGains = 5,
+    Set<int> restWeekdays = const {},
   }) {
     final now = today ?? DateTime.now();
     final todayDate = _dateOnly(now);
@@ -86,23 +90,42 @@ class TrainingAnalytics {
       );
     }
 
-    // Streaks of consecutive training days.
+    // Streaks of consecutive training days. Scheduled rest days without a
+    // session are skipped rather than ending the streak.
     final days = sessions.map((s) => _dateOnly(s.date)).toSet();
-    var current = 0;
-    var cursor = days.contains(todayDate)
+    bool isRestDay(DateTime d) => restWeekdays.contains(d.weekday);
+    DateTime dayBefore(DateTime d) => DateTime(d.year, d.month, d.day - 1);
+    final earliest = days.isEmpty
         ? todayDate
-        : DateTime(todayDate.year, todayDate.month, todayDate.day - 1);
-    while (days.contains(cursor)) {
-      current++;
-      cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
+        : days.reduce((a, b) => a.isBefore(b) ? a : b);
+    var current = 0;
+    var cursor = days.contains(todayDate) ? todayDate : dayBefore(todayDate);
+    while (!cursor.isBefore(earliest)) {
+      if (days.contains(cursor)) {
+        current++;
+      } else if (!isRestDay(cursor)) {
+        break;
+      }
+      cursor = dayBefore(cursor);
     }
     var longest = 0;
     final sortedDays = days.toList()..sort();
     var run = 0;
     DateTime? previous;
     for (final day in sortedDays) {
-      final isNext = previous != null &&
-          DateTime(previous.year, previous.month, previous.day + 1) == day;
+      var isNext = previous != null;
+      if (previous != null) {
+        // Consecutive when every day in between is a scheduled rest day.
+        var between =
+            DateTime(previous.year, previous.month, previous.day + 1);
+        while (between.isBefore(day)) {
+          if (!isRestDay(between)) {
+            isNext = false;
+            break;
+          }
+          between = DateTime(between.year, between.month, between.day + 1);
+        }
+      }
       run = isNext ? run + 1 : 1;
       if (run > longest) longest = run;
       previous = day;

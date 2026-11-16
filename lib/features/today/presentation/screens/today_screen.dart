@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/animations/fade_slide_in.dart';
+import '../../../../core/persistence/persistence_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -162,7 +163,7 @@ class _TodayScreenState extends State<TodayScreen> {
   String _sessionKeyForDate(DateTime date, int weekday) =>
       WorkoutSession.sessionIdFor(date, weekday);
 
-  void _onCompleteWorkout(DailyWorkout workout, DateTime date) {
+  Future<void> _onCompleteWorkout(DailyWorkout workout, DateTime date) async {
     final Map<String, List<WorkoutSet>> exerciseSets = {};
     for (final exercise in workout.exercises) {
       final sets =
@@ -200,11 +201,29 @@ class _TodayScreenState extends State<TodayScreen> {
 
     setState(() {});
 
+    // Only report success once the device has confirmed the save.
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await PersistenceService.instance.saveNow();
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Workout completed, but it could not be saved yet: '
+            '${PersistenceService.describeError(error)} It will retry '
+            'automatically.',
+          ),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+      return;
+    }
+
     final message = newPRs.isNotEmpty
         ? 'Workout "${workout.title}" completed · 🔥 New Personal Record'
         : 'Workout "${workout.title}" completed and saved!';
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    messenger.showSnackBar(
       SnackBar(
         content: Text(message),
         duration: const Duration(seconds: 2),
@@ -229,6 +248,7 @@ class _TodayScreenState extends State<TodayScreen> {
         weekday: workout.weekday,
         currentDate: date,
         sessionRepository: InMemoryWorkoutSessionRepository.instance,
+        workoutNameAliases: workout.previousTitles,
       ),
       loggedSetCount: InMemoryLogRepository.instance
           .getSetsForExercise(exercise.name)
@@ -300,7 +320,9 @@ class _TodayScreenState extends State<TodayScreen> {
                 runSpacing: AppTokens.spaceXs,
                 children: [
                   StatusChip(
-                    label: '${workout.exerciseCount} exercises',
+                    label: workout.isRestDay
+                        ? 'Rest day'
+                        : '${workout.exerciseCount} exercises',
                     color: AppColors.primary,
                     backgroundColor: AppColors.primaryContainer,
                   ),
@@ -334,9 +356,17 @@ class _TodayScreenState extends State<TodayScreen> {
 
               const SizedBox(height: AppTokens.space2xl),
 
+              // Recovery guidance on rest days (exercises below are optional).
+              if (workout.isRestDay) ...[
+                const _RestDayCard(),
+                const SizedBox(height: AppTokens.space2xl),
+              ],
+
               // Workout Section Header
               SectionHeader(
-                title: "TODAY'S WORKOUT",
+                title: workout.isRestDay
+                    ? 'OPTIONAL EXTRAS'
+                    : "TODAY'S WORKOUT",
                 useMicroLabel: true,
                 trailingText: isCompleted
                     ? 'Completed'
@@ -408,6 +438,53 @@ class _TodayScreenState extends State<TodayScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Rest-day guidance shown instead of a compulsory workout.
+class _RestDayCard extends StatelessWidget {
+  const _RestDayCard();
+
+  static const _points = [
+    'No compulsory weight training today.',
+    'Prioritise sleep and recovery.',
+    'Optional: light walking and mobility work.',
+    'The exercises below are optional extras. Skip them freely.',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return PremiumCard(
+      hasShadow: true,
+      padding: AppTokens.compactCardPadding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.bedtime_outlined,
+                size: 18,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: AppTokens.spaceSm),
+              Expanded(
+                child: Text('Recovery day', style: AppTypography.titleSmall),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppTokens.spaceSm),
+          for (final point in _points)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text(
+                '•  $point',
+                style: AppTypography.bodySmall,
+              ),
+            ),
+        ],
       ),
     );
   }

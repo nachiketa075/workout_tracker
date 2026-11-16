@@ -14,7 +14,8 @@ import '../../workouts/domain/models/workout_session.dart';
 ///
 /// Generated data covers the [defaultDays] days before today (today itself is
 /// left empty so it can be logged normally) and includes:
-/// - one completed session per day following [WorkoutSchedule],
+/// - one completed session per training day following [WorkoutSchedule]
+///   (rest days get no session),
 /// - week-over-week progressive overload, so Personal Records are detected,
 /// - a mix of effort levels, so Today shows Increase / Maintain / Reduce
 ///   suggestions,
@@ -25,6 +26,11 @@ class DemoDataService {
 
   /// Number of past days filled by [loadSampleData] (8 weeks).
   static const int defaultDays = 56;
+
+  /// Sessions created by a default [loadSampleData]: one per training day
+  /// (rest days are skipped). [defaultDays] is a whole number of weeks.
+  static int get defaultSessionCount =>
+      defaultDays ~/ 7 * (7 - WorkoutSchedule.restWeekdays.length);
 
   /// Incremented whenever app data is replaced or cleared, so screens that
   /// cache what they read (e.g. tabs kept alive in an `IndexedStack`) can
@@ -52,6 +58,9 @@ class DemoDataService {
       final week = (days - daysAgo) ~/ 7;
       final isLatestWeek = daysAgo <= 7;
       final workout = WorkoutSchedule.getWorkoutForDate(date);
+      bodyweightRepo.setBodyweight(date, _bodyweightFor(days - daysAgo));
+      // Rest days stay rest days in the sample history.
+      if (workout.isRestDay) continue;
       final sessionId = WorkoutSession.sessionIdFor(date, workout.weekday);
 
       final exerciseSets = <String, List<WorkoutSet>>{};
@@ -81,8 +90,6 @@ class DemoDataService {
         achievementRepository: achievementRepo,
       );
       created++;
-
-      bodyweightRepo.setBodyweight(date, _bodyweightFor(days - daysAgo));
     }
 
     dataVersion.value++;
@@ -192,6 +199,7 @@ class DemoDataService {
   static const Map<String, _ExerciseProfile> _profiles = {
     // Monday — Back + Forearms
     'Pull-Ups': _ExerciseProfile(0, 0, 8, repStep: 1),
+    'Push-Ups': _ExerciseProfile(0, 0, 12, repStep: 1),
     'Deadlift': _ExerciseProfile(80, 5, 5, sets: 4),
     'Lat Pulldown': _ExerciseProfile(45, 2.5, 10),
     'Seated Row': _ExerciseProfile(40, 2.5, 10),
@@ -200,6 +208,7 @@ class DemoDataService {
     'Reverse Wrist Curl': _ExerciseProfile(7.5, 0, 12, repStep: 1),
     // Tuesday / Saturday — Chest + Shoulders
     'Incline Dumbbell Press': _ExerciseProfile(20, 2, 10),
+    'Incline Smith Machine Press': _ExerciseProfile(40, 2.5, 10),
     'Flat Bench Press': _ExerciseProfile(60, 2.5, 8, sets: 4),
     'Decline Dumbbell Press': _ExerciseProfile(22, 2, 10),
     'Pec Deck Fly': _ExerciseProfile(40, 5, 12),
@@ -222,12 +231,14 @@ class DemoDataService {
         _ExerciseProfile(12, 0, 10, repStep: 1),
     'Dumbbell Hammer Curl': _ExerciseProfile(14, 0, 10, repStep: 1),
     'Alternating Dumbbell Curl': _ExerciseProfile(12, 0, 10, repStep: 1),
-    // Thursday — Legs
+    // Thursday — Legs + Abs
     'Barbell Back Squat': _ExerciseProfile(70, 5, 6, sets: 4),
     'Lunges': _ExerciseProfile(16, 2, 10),
     'Leg Extension': _ExerciseProfile(45, 5, 12),
     'Seated / Lying Leg Curl': _ExerciseProfile(35, 5, 12),
     'Standing Calf Raise': _ExerciseProfile(60, 5, 15),
+    'Leg Press': _ExerciseProfile(100, 10, 12),
+    'Hanging Leg Raise': _ExerciseProfile(0, 0, 10, repStep: 1),
     // Friday — Back + Rear Delts
     'Chest-Supported T-Bar Row': _ExerciseProfile(40, 5, 10),
     'Neutral-Grip Lat Pulldown': _ExerciseProfile(50, 2.5, 10),

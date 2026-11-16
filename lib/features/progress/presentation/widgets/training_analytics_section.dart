@@ -12,8 +12,86 @@ import '../../../history/presentation/screens/history_screen.dart'
     show HistoryFormats;
 import '../../domain/services/exercise_progress_calculator.dart';
 import '../../domain/services/training_analytics.dart';
+import 'progress_metric_tile.dart';
 
-/// Streak, weekly volume and top strength gains for the Progress tab.
+/// Streak, workouts this week and 30-day volume as three headline tiles.
+class TrainingOverview extends StatelessWidget {
+  const TrainingOverview({super.key, required this.analytics});
+
+  final TrainingAnalytics analytics;
+
+  /// `195k kg` → `195k`; the unit is shown separately and smaller.
+  static String _kgNumber(double kg) =>
+      HistoryFormats.compactKg(kg).replaceFirst(RegExp(r' kg$'), '');
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => _tiles(
+        context,
+        tileWidth: (constraints.maxWidth - 2 * AppTokens.spaceSm) / 3,
+      ),
+    );
+  }
+
+  Widget _tiles(BuildContext context, {required double tileWidth}) {
+    final showIcons = ['Day streak', 'This week', '30 days'].every(
+      (label) => ProgressMetricTile.fitsIcon(
+        context,
+        tileWidth: tileWidth,
+        label: label,
+      ),
+    );
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: ProgressMetricTile(
+              showIcon: showIcons,
+              icon: Icons.local_fire_department_rounded,
+              label: 'Day streak',
+              value: AnimatedCount(
+                value: analytics.currentStreak.toDouble(),
+                format: (v) => '${v.round()}',
+              ),
+              caption: 'Best ${analytics.longestStreak}',
+            ),
+          ),
+          const SizedBox(width: AppTokens.spaceSm),
+          Expanded(
+            child: ProgressMetricTile(
+              showIcon: showIcons,
+              icon: Icons.event_available_rounded,
+              label: 'This week',
+              value: AnimatedCount(
+                value: analytics.workoutsThisWeek.toDouble(),
+                format: (v) => '${v.round()}',
+              ),
+              caption: 'workouts',
+            ),
+          ),
+          const SizedBox(width: AppTokens.spaceSm),
+          Expanded(
+            child: ProgressMetricTile(
+              showIcon: showIcons,
+              icon: Icons.fitness_center_rounded,
+              label: '30 days',
+              value: AnimatedCount(
+                value: analytics.volumeLast30Days,
+                format: _kgNumber,
+              ),
+              unit: 'kg',
+              caption: '${analytics.workoutsLast30Days} workouts',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Weekly volume chart and top strength gains for the Progress tab.
 class TrainingAnalyticsSection extends StatelessWidget {
   const TrainingAnalyticsSection({super.key, required this.analytics});
 
@@ -24,104 +102,29 @@ class TrainingAnalyticsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FadeSlideIn(
-          index: 2,
-          child: Row(
-            children: [
-              _StatTile(
-                icon: Icons.local_fire_department_rounded,
-                label: 'Day streak',
-                value: analytics.currentStreak.toDouble(),
-                format: (v) => '${v.round()}',
-                caption: 'Best ${analytics.longestStreak}',
-              ),
-              const SizedBox(width: AppTokens.spaceSm),
-              _StatTile(
-                icon: Icons.event_available_rounded,
-                label: 'This week',
-                value: analytics.workoutsThisWeek.toDouble(),
-                format: (v) => '${v.round()}',
-                caption: 'workouts',
-              ),
-              const SizedBox(width: AppTokens.spaceSm),
-              _StatTile(
-                icon: Icons.fitness_center_rounded,
-                label: 'Last 30 days',
-                value: analytics.volumeLast30Days,
-                format: HistoryFormats.compactKg,
-                caption: '${analytics.workoutsLast30Days} workouts',
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppTokens.spaceXl),
         const SectionHeader(title: 'Weekly volume'),
         FadeSlideIn(index: 3, child: _WeeklyVolumeCard(weeks: analytics.weeks)),
-        const SizedBox(height: AppTokens.spaceXl),
+        const SizedBox(height: AppTokens.space2xl),
         const SectionHeader(title: 'Top strength gains'),
-        FadeSlideIn(
-          index: 4,
-          child: _TopGainsCard(gains: analytics.topGains),
-        ),
+        FadeSlideIn(index: 4, child: _TopGainsCard(gains: analytics.topGains)),
       ],
     );
   }
 }
 
-class _StatTile extends StatelessWidget {
-  const _StatTile({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.format,
-    required this.caption,
-  });
+/// Short explanatory line at the top of a chart card.
+class _CardCaption extends StatelessWidget {
+  const _CardCaption(this.text);
 
-  final IconData icon;
-  final String label;
-  final double value;
-  final String Function(double) format;
-  final String caption;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: PremiumCard(
-        hasShadow: true,
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 18, color: AppColors.primary),
-            const SizedBox(height: 6),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: AnimatedCount(
-                value: value,
-                format: format,
-                style: AppTypography.metricValue.copyWith(fontSize: 20),
-              ),
-            ),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.labelSmall.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-            Text(
-              caption,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.bodySmall.copyWith(
-                color: AppColors.textMuted,
-                fontSize: 11,
-              ),
-            ),
-          ],
-        ),
+    return Text(
+      text,
+      style: AppTypography.bodySmall.copyWith(
+        color: AppColors.textMuted,
+        fontSize: 12,
       ),
     );
   }
@@ -147,27 +150,44 @@ class _WeeklyVolumeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final maxVolume = weeks.fold<double>(0, (m, w) => w.volume > m ? w.volume : m);
+    final maxVolume = weeks.fold<double>(
+      0,
+      (m, w) => w.volume > m ? w.volume : m,
+    );
     final labelStyle = AppTypography.labelSmall.copyWith(
-      fontSize: 10,
+      fontSize: 10.5,
       color: AppColors.textMuted,
     );
+    final current = weeks.length - 1;
 
     return PremiumCard(
       hasShadow: true,
-      padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Expanded(
+                child: _CardCaption(
+                  'Total kg lifted (weight × reps) each week, Monday to Sunday.',
+                ),
+              ),
+              const SizedBox(width: AppTokens.spaceMd),
+              _Legend(color: AppColors.primary, label: 'This week'),
+            ],
+          ),
+          const SizedBox(height: AppTokens.spaceLg),
           SizedBox(
-            height: _barArea + 18,
+            height: _barArea + 20,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 for (var i = 0; i < weeks.length; i++)
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: TweenAnimationBuilder<double>(
                         tween: Tween(
                           begin: 0,
@@ -187,12 +207,12 @@ class _WeeklyVolumeCard extends StatelessWidget {
                               child: Text(
                                 _short(weeks[i].volume),
                                 style: labelStyle.copyWith(
-                                  fontWeight: i == weeks.length - 1
+                                  fontWeight: i == current
                                       ? FontWeight.w800
-                                      : null,
-                                  color: i == weeks.length - 1
+                                      : FontWeight.w600,
+                                  color: i == current
                                       ? AppColors.primary
-                                      : null,
+                                      : AppColors.textSecondary,
                                 ),
                               ),
                             ),
@@ -205,10 +225,13 @@ class _WeeklyVolumeCard extends StatelessWidget {
                               decoration: BoxDecoration(
                                 color: weeks[i].volume <= 0
                                     ? AppColors.surfaceHighlight
-                                    : i == weeks.length - 1
-                                        ? AppColors.primary
-                                        : AppColors.primary.withAlpha(110),
-                                borderRadius: BorderRadius.circular(6),
+                                    : i == current
+                                    ? AppColors.primary
+                                    : AppColors.primary.withAlpha(110),
+                                borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(6),
+                                  bottom: Radius.circular(2),
+                                ),
                               ),
                             ),
                           ],
@@ -219,25 +242,72 @@ class _WeeklyVolumeCard extends StatelessWidget {
               ],
             ),
           ),
+          // Baseline the bars stand on.
+          Container(height: 1, color: AppColors.border),
           const SizedBox(height: 6),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (var i = 0; i < weeks.length; i++)
                 Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      i == weeks.length - 1
-                          ? 'This wk'
-                          : '${HistoryFormats.months[weeks[i].weekStart.month - 1]} ${weeks[i].weekStart.day}',
-                      style: labelStyle,
-                    ),
-                  ),
+                  child: i == current
+                      ? FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'This wk',
+                            style: labelStyle.copyWith(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        )
+                      : Column(
+                          children: [
+                            Text(
+                              HistoryFormats.months[weeks[i].weekStart.month -
+                                  1],
+                              style: labelStyle.copyWith(fontSize: 10),
+                            ),
+                            Text(
+                              '${weeks[i].weekStart.day}',
+                              style: labelStyle.copyWith(
+                                color: AppColors.textSecondary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
                 ),
             ],
           ),
         ],
       ),
+    );
+  }
+}
+
+class _Legend extends StatelessWidget {
+  const _Legend({required this.color, required this.label});
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text(label, style: AppTypography.labelSmall),
+      ],
     );
   }
 }
@@ -254,65 +324,126 @@ class _TopGainsCard extends StatelessWidget {
     if (gains.isEmpty) {
       return PremiumCard(
         hasShadow: true,
-        padding: const EdgeInsets.all(16),
-        child: Text(
-          'Train the same exercise at least twice with weight to see your strength gains here.',
-          style: AppTypography.bodySmall.copyWith(color: AppColors.textMuted),
+        padding: const EdgeInsets.all(AppTokens.spaceLg),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.insights_rounded, size: 20, color: AppColors.textMuted),
+            const SizedBox(width: AppTokens.spaceMd),
+            Expanded(
+              child: Text(
+                'Train the same exercise at least twice with weight to see your strength gains here.',
+                style: AppTypography.bodySmall.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+          ],
         ),
       );
     }
+
+    final muted = AppTypography.bodySmall.copyWith(color: AppColors.textMuted);
     return PremiumCard(
       hasShadow: true,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const _CardCaption(
+            'Best estimated one-rep max (Est. 1RM): first vs latest session '
+            'in the last 8 weeks. Exercises that improved, biggest gain first.',
+          ),
+          const SizedBox(height: AppTokens.spaceSm),
           for (var i = 0; i < gains.length; i++) ...[
             if (i > 0) Divider(height: 1, color: AppColors.borderSubtle),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
+              padding: const EdgeInsets.symmetric(vertical: 11),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(
-                    width: 22,
+                  Container(
+                    width: 24,
+                    height: 24,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceElevated,
+                      borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+                    ),
                     child: Text(
                       '${i + 1}',
-                      style: AppTypography.labelMedium.copyWith(
-                        color: AppColors.textMuted,
+                      style: AppTypography.labelSmall.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
+                  const SizedBox(width: AppTokens.spaceMd),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           gains[i].exerciseName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: AppTypography.labelLarge.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        Text(
-                          'Est. 1RM ${_kg(gains[i].first1RM)} → ${_kg(gains[i].latest1RM)} kg · ${gains[i].sessions} sessions',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.bodySmall.copyWith(
-                            color: AppColors.textMuted,
+                        const SizedBox(height: 3),
+                        Text.rich(
+                          TextSpan(
+                            style: muted,
+                            children: [
+                              const TextSpan(text: 'Est. 1RM '),
+                              TextSpan(
+                                text: _kg(gains[i].first1RM),
+                                style: TextStyle(
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              WidgetSpan(
+                                alignment: PlaceholderAlignment.middle,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 3,
+                                  ),
+                                  child: Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 12,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ),
+                              TextSpan(
+                                text: '${_kg(gains[i].latest1RM)} kg',
+                                style: TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(width: AppTokens.spaceSm),
-                  StatusChip(
-                    label: ExerciseProgressCalculator.formatPercent(
-                      gains[i].changePercent,
-                    ),
-                    icon: Icons.trending_up_rounded,
-                    color: AppColors.success,
-                    backgroundColor: AppColors.successContainer,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      StatusChip(
+                        label: ExerciseProgressCalculator.formatPercent(
+                          gains[i].changePercent,
+                        ),
+                        icon: Icons.trending_up_rounded,
+                        color: AppColors.success,
+                        backgroundColor: AppColors.successContainer,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${gains[i].sessions} sessions',
+                        style: muted.copyWith(fontSize: 11),
+                      ),
+                    ],
                   ),
                 ],
               ),

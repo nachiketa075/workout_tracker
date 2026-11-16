@@ -3,13 +3,14 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../demo/data/demo_data_service.dart';
+import '../../../guide/presentation/screens/guide_screen.dart';
 import '../../../history/presentation/screens/history_screen.dart';
 import '../../../progress/presentation/screens/progress_screen.dart';
 import '../../../settings/presentation/screens/settings_screen.dart';
 import '../../../today/presentation/screens/today_screen.dart';
 
-/// Main navigation shell connecting the 4 primary tabs:
-/// Today, History, Progress, and Settings via a clean light navigation bar.
+/// Main navigation shell connecting the 5 primary tabs:
+/// Today, History, Progress, Guide and Settings via a clean light navigation bar.
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
 
@@ -49,6 +50,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
     // ignore: prefer_const_constructors
     ProgressScreen(),
     // ignore: prefer_const_constructors
+    GuideScreen(),
+    // ignore: prefer_const_constructors
     SettingsScreen(),
   ];
 
@@ -64,7 +67,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       // Tabs stay alive in the IndexedStack, so rebuild them from scratch
-      // whenever app data is replaced (e.g. sample data loaded in Settings).
+      // whenever app data is replaced (e.g. backup restored or data cleared in Settings).
       body: ValueListenableBuilder<int>(
         valueListenable: DemoDataService.instance.dataVersion,
         builder: (context, version, _) => FadeTransition(
@@ -113,6 +116,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
               icon: Icon(Icons.trending_up_outlined),
               selectedIcon: Icon(Icons.trending_up_rounded),
               label: 'Progress',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.menu_book_outlined),
+              selectedIcon: Icon(Icons.menu_book_rounded),
+              label: 'Guide',
             ),
             NavigationDestination(
               icon: Icon(Icons.settings_outlined),

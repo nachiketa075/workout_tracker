@@ -38,7 +38,7 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
-        // Wednesday 2026-11-11: Biceps + Triceps (7 exercises)
+        // Wednesday 2026-11-11: Biceps + Triceps (6 exercises + 2 optional)
         final wednesday = DateTime(2026, 11, 11);
         InMemoryLogRepository.instance.addSet(
           'Barbell Curl',
@@ -64,7 +64,7 @@ void main() {
         expect(find.text('TODAY'), findsOneWidget);
         expect(find.text('Wednesday, Nov 11'), findsOneWidget);
         expect(find.text('Biceps + Triceps'), findsOneWidget);
-        expect(find.text('7 exercises'), findsOneWidget);
+        expect(find.text('8 exercises'), findsOneWidget);
         expect(find.text("Today's check-in"), findsOneWidget);
         expect(find.text("TODAY'S WORKOUT"), findsOneWidget);
         expect(find.text('01'), findsOneWidget);
@@ -193,7 +193,7 @@ void main() {
     );
 
     testWidgets(
-      'All 4 navigation tabs render cleanly on 360x780 phone without overflow',
+      'All 5 navigation tabs render cleanly on 360x780 phone without overflow',
       (tester) async {
         tester.view.physicalSize = const Size(360, 780);
         tester.view.devicePixelRatio = 1.0;
@@ -212,6 +212,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text('PROGRESS'), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.menu_book_outlined));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Training Guide'), findsOneWidget);
 
         await tester.tap(find.byIcon(Icons.settings_outlined));
         await tester.pumpAndSettle();

@@ -83,6 +83,38 @@ void main() {
       expect(broken.currentStreak, 0);
     });
 
+    test('scheduled rest days without a session do not break streaks', () {
+      // Sunday rest days; Monday Nov 16 2026, nothing logged yet today.
+      final monday = DateTime(2026, 11, 16);
+      final sessions = [
+        for (final day in [2, 3, 4, 5, 6, 7]) _session(d(11, day), {}),
+        for (final day in [9, 10, 11, 12, 13, 14]) _session(d(11, day), {}),
+      ];
+
+      final restAware = TrainingAnalytics.from(
+        sessions,
+        today: monday,
+        restWeekdays: {DateTime.sunday},
+      );
+      expect(restAware.currentStreak, 12, reason: 'Sundays are skipped');
+      expect(restAware.longestStreak, 12);
+
+      final calendar = TrainingAnalytics.from(sessions, today: monday);
+      expect(calendar.currentStreak, 0, reason: 'unchanged without rest days');
+      expect(calendar.longestStreak, 6);
+
+      // A missed training day (Friday Nov 13) still ends the streak.
+      final missed = TrainingAnalytics.from(
+        [
+          for (final day in [9, 10, 11, 12, 14]) _session(d(11, day), {}),
+        ],
+        today: monday,
+        restWeekdays: {DateTime.sunday},
+      );
+      expect(missed.currentStreak, 1);
+      expect(missed.longestStreak, 4);
+    });
+
     test('last 30 days totals include today and exclude older', () {
       final a = TrainingAnalytics.from([
         _session(d(10, 17), {'Squat': [(100, 5)]}), // day 30 back: included
@@ -150,8 +182,9 @@ void main() {
 
       expect(find.text('Analytics preview'), findsNothing);
       expect(find.text('Day streak'), findsOneWidget);
-      // Sample data covers every day up to yesterday.
-      expect(find.text('${DemoDataService.defaultDays}'), findsWidgets);
+      // Sample data covers every training day up to yesterday; the weekly
+      // rest day does not break the streak.
+      expect(find.text('${DemoDataService.defaultSessionCount}'), findsWidgets);
       expect(find.text('Weekly volume'), findsOneWidget);
       expect(find.text('This wk'), findsOneWidget);
       expect(find.text('Top strength gains'), findsOneWidget);

@@ -7,9 +7,11 @@ import '../../../../core/widgets/status_chip.dart';
 import '../../../workouts/domain/models/exercise.dart';
 import '../../../workouts/domain/models/exercise_history_comparison.dart';
 import '../../../workouts/domain/models/progression_suggestion.dart';
+import '../../../workouts/presentation/widgets/intensity_chip.dart';
 
 /// Clean light elevated exercise card with clear hierarchy:
-/// 01 index pill -> Exercise title & target muscle -> Set status footer,
+/// 01 index pill (+ OPTIONAL / intensity tags) -> Exercise title, sets × reps &
+/// muscle targets -> Set status footer,
 /// plus compact hairline-separated comparison info when provided.
 class ExerciseCard extends StatelessWidget {
   const ExerciseCard({
@@ -26,6 +28,13 @@ class ExerciseCard extends StatelessWidget {
   final ExerciseHistoryComparison? comparison;
   final VoidCallback? onTap;
   final int loggedSetCount;
+
+  /// e.g. '3 Sets × 6–10 Reps'; optional exercises are marked as a suggestion.
+  static String _prescriptionLabel(Exercise exercise) {
+    final sets = exercise.sets!;
+    final label = '$sets ${sets == 1 ? 'Set' : 'Sets'} × ${exercise.reps} Reps';
+    return exercise.isOptional ? 'Suggested: $label' : label;
+  }
 
   Color _getSuggestionColor(ProgressionTrend trend) {
     switch (trend) {
@@ -93,6 +102,10 @@ class ExerciseCard extends StatelessWidget {
                   backgroundColor: AppColors.surfaceElevated,
                 ),
               ],
+              if (exercise.intensity != null) ...[
+                const SizedBox(width: AppTokens.spaceSm),
+                IntensityChip(intensity: exercise.intensity!),
+              ],
             ],
           ),
           const SizedBox(height: 10),
@@ -109,11 +122,77 @@ class ExerciseCard extends StatelessWidget {
                       exercise.name,
                       style: AppTypography.titleMedium,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      exercise.targetMuscle,
-                      style: AppTypography.bodySmall,
-                    ),
+                    if (exercise.hasPrescription) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        _prescriptionLabel(exercise),
+                        style: AppTypography.labelMedium.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                    if (exercise.intensityNote != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        exercise.intensityNote!,
+                        style: AppTypography.labelSmall.copyWith(
+                          color: AppColors.warning,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 4),
+                    if (exercise.primaryMuscles.isEmpty)
+                      Text(
+                        exercise.targetMuscle,
+                        style: AppTypography.bodySmall,
+                      )
+                    else ...[
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: 'PRIMARY: ',
+                              style: AppTypography.labelSmall.copyWith(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                            TextSpan(
+                              text: exercise.primaryMuscles.join(', '),
+                              style: AppTypography.bodySmall.copyWith(
+                                color: AppColors.textPrimary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (exercise.secondaryMuscles.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: 'SECONDARY: ',
+                                style: AppTypography.labelSmall.copyWith(
+                                  fontSize: 10.5,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                              TextSpan(
+                                text: exercise.secondaryMuscles.join(', '),
+                                style: AppTypography.bodySmall.copyWith(
+                                  color: AppColors.textMuted,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
                   ],
                 ),
               ),

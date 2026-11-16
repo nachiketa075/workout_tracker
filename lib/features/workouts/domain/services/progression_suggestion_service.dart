@@ -85,6 +85,9 @@ class ProgressionSuggestionService {
 
   /// Compares exercise performance for an exercise on a given routine date
   /// by querying matching historical sessions from [sessionRepository].
+  ///
+  /// [workoutNameAliases] are earlier titles of the same routine, so sessions
+  /// saved before a rename still count as history.
   ExerciseHistoryComparison compareExerciseHistory({
     required String exerciseName,
     required String workoutName,
@@ -92,14 +95,18 @@ class ProgressionSuggestionService {
     required DateTime currentDate,
     required InMemoryWorkoutSessionRepository sessionRepository,
     String? currentSessionId,
+    List<String> workoutNameAliases = const [],
   }) {
-    final previousSessions = sessionRepository.getPreviousSessionsForWorkout(
-      workoutName: workoutName,
-      weekday: weekday,
-      beforeDate: currentDate,
-      excludeSessionId: currentSessionId,
-      limit: 10, // Scan up to 10 matching sessions to find ones with logged sets
-    );
+    final previousSessions = [
+      for (final name in [workoutName, ...workoutNameAliases])
+        ...sessionRepository.getPreviousSessionsForWorkout(
+          workoutName: name,
+          weekday: weekday,
+          beforeDate: currentDate,
+          excludeSessionId: currentSessionId,
+          limit: 10, // Scan up to 10 matching sessions to find ones with logged sets
+        ),
+    ]..sort((a, b) => b.date.compareTo(a.date));
 
     // Find the last session that has logged sets for this specific exercise
     WorkoutSession? lastSession;

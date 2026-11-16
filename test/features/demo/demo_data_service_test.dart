@@ -31,17 +31,21 @@ void main() {
   tearDown(clearAll);
 
   group('DemoDataService.loadSampleData', () {
-    test('creates one scheduled session per day for the 8 weeks before today',
+    test('creates one session per training day for the 8 weeks before today',
         () {
       final created = DemoDataService.instance.loadSampleData(today: today);
 
-      expect(created, DemoDataService.defaultDays);
+      expect(created, DemoDataService.defaultSessionCount);
       final all = sessions.getAllSessions();
-      expect(all, hasLength(DemoDataService.defaultDays));
+      expect(all, hasLength(DemoDataService.defaultSessionCount));
 
+      // Every day except scheduled rest days.
       final expectedDates = {
         for (var d = 1; d <= DemoDataService.defaultDays; d++)
-          DateTime(today.year, today.month, today.day - d),
+          if (!WorkoutSchedule.getWorkoutForDate(
+                  DateTime(today.year, today.month, today.day - d))
+              .isRestDay)
+            DateTime(today.year, today.month, today.day - d),
       };
       expect(all.map((s) => s.date).toSet(), expectedDates);
 
@@ -52,11 +56,12 @@ void main() {
         expect(session.totalSets, greaterThan(0));
       }
 
-      // Each weekday appears once per week.
+      // Each training weekday appears once per week; rest days never.
       for (var weekday = 1; weekday <= 7; weekday++) {
+        final isRest = WorkoutSchedule.restWeekdays.contains(weekday);
         expect(
           all.where((s) => s.weekday == weekday),
-          hasLength(DemoDataService.defaultDays ~/ 7),
+          hasLength(isRest ? 0 : DemoDataService.defaultDays ~/ 7),
         );
       }
     });
@@ -137,6 +142,8 @@ void main() {
       for (var d = 0; d < 7; d++) {
         final date = DateTime(today.year, today.month, today.day + d);
         final workout = WorkoutSchedule.getWorkoutForDate(date);
+        // Rest days have no sample history to compare against.
+        if (workout.isRestDay) continue;
         for (final exercise in workout.exercises) {
           final comparison =
               ProgressionSuggestionService.instance.compareExerciseHistory(
@@ -169,7 +176,7 @@ void main() {
 
       DemoDataService.instance.loadSampleData(today: today);
 
-      expect(sessions.getAllSessions(), hasLength(DemoDataService.defaultDays));
+      expect(sessions.getAllSessions(), hasLength(DemoDataService.defaultSessionCount));
       expect(achievements.getAllAchievements(), hasLength(prCount));
     });
 
@@ -219,51 +226,18 @@ void main() {
     });
   });
 
-  group('Settings sample data controls', () {
-    testWidgets('loading sample data refreshes the Today tab', (tester) async {
+  group('Settings data controls', () {
+    testWidgets('Load sample data button is removed for production',
+        (tester) async {
       await tester.pumpWidget(const WorkoutTrackerApp());
       await tester.pumpAndSettle();
-
-      // No history before loading.
-      expect(find.text('No previous data'), findsWidgets);
 
       await tester.tap(find.byIcon(Icons.settings_outlined));
       await tester.pumpAndSettle();
 
-      final loadButton = find.text('Load sample data');
-      await tester.ensureVisible(loadButton);
-      await tester.tap(loadButton);
-      await tester.pumpAndSettle();
-
-      expect(find.text('Load sample data?'), findsOneWidget);
-      await tester.tap(find.text('Load'));
-      await tester.pumpAndSettle();
-
-      expect(sessions.getAllSessions(), hasLength(DemoDataService.defaultDays));
-      expect(find.textContaining('Loaded ${DemoDataService.defaultDays} sample workouts'), findsOneWidget);
-
-      await tester.tap(find.byIcon(Icons.fitness_center_outlined));
-      await tester.pumpAndSettle();
-
-      // Today now compares against the sample sessions.
-      expect(find.text('No previous data'), findsNothing);
-      expect(find.textContaining('Last: '), findsWidgets);
-    });
-
-    testWidgets('cancelling the dialog keeps existing data', (tester) async {
-      await tester.pumpWidget(const WorkoutTrackerApp());
-      await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.settings_outlined));
-      await tester.pumpAndSettle();
-
-      final loadButton = find.text('Load sample data');
-      await tester.ensureVisible(loadButton);
-      await tester.tap(loadButton);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-
-      expect(sessions.getAllSessions(), isEmpty);
+      expect(find.text('Load sample data'), findsNothing);
+      expect(find.text('Load sample data?'), findsNothing);
+      expect(find.text('Clear all data'), findsOneWidget);
     });
 
     testWidgets('clear all data empties the app', (tester) async {

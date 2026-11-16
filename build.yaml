@@ -1,0 +1,12 @@
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          # Store dates as ISO-8601 text so local workout dates read back
+          # exactly, independent of the phone's time zone.
+          store_date_time_values_as_text: true
+          databases:
+            app_database: lib/core/database/app_database.dart
+          schema_dir: drift_schemas/
+          test_dir: test/core/database/generated/

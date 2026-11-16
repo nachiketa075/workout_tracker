@@ -56,6 +56,11 @@ class InMemoryAchievementRepository implements AchievementRepository {
   List<Achievement> getAllAchievements() =>
       _sortChronologicalDescending(_achievements);
 
+  /// Every record in the order it was added (oldest first), so storage can
+  /// restore the same order.
+  List<Achievement> getAllInInsertionOrder() =>
+      List.unmodifiable(_achievements);
+
   @override
   List<Achievement> getAchievementsForExercise(String exerciseNameOrId) {
     final targetId = Achievement.canonicalExerciseId(exerciseNameOrId);

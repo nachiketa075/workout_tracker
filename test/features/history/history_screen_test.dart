@@ -245,7 +245,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Completed Workouts'), findsOneWidget);
-      expect(find.text('${DemoDataService.defaultDays}'), findsWidgets);
+      expect(find.text('${DemoDataService.defaultSessionCount}'), findsWidgets);
       expect(find.text('No workouts yet'), findsNothing);
     });
   });
