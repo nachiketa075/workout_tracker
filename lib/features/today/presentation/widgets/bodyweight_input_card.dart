@@ -34,10 +34,25 @@ class _BodyweightInputCardState extends State<BodyweightInputCard> {
   void initState() {
     super.initState();
     _focusNode = FocusNode();
+    widget.controller.addListener(_onControllerChanged);
+  }
+
+  void _onControllerChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void didUpdateWidget(BodyweightInputCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      widget.controller.addListener(_onControllerChanged);
+    }
   }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
     _focusNode.dispose();
     super.dispose();
   }
@@ -118,7 +133,7 @@ class _BodyweightInputCardState extends State<BodyweightInputCard> {
               ),
               const SizedBox(width: AppTokens.spaceMd),
               SizedBox(
-                width: 124,
+                width: 148,
                 child: TextField(
                   controller: widget.controller,
                   focusNode: _focusNode,
@@ -144,6 +159,19 @@ class _BodyweightInputCardState extends State<BodyweightInputCard> {
                       color: AppColors.textSecondary,
                       fontWeight: FontWeight.w700,
                     ),
+                    suffixIcon: widget.controller.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.close_rounded, size: 16),
+                            color: AppColors.textMuted,
+                            padding: const EdgeInsets.only(left: 4, right: 6),
+                            constraints: const BoxConstraints(),
+                            tooltip: 'Clear bodyweight',
+                            onPressed: () {
+                              widget.controller.clear();
+                              widget.onChanged?.call('');
+                            },
+                          )
+                        : null,
                     isDense: true,
                     filled: true,
                     fillColor: AppColors.surfaceElevated,

@@ -396,5 +396,77 @@ void main() {
       expect(find.text('Legs + Abs'), findsOneWidget);
       expect(find.text('90 kg × 6 (1 set)'), findsOneWidget);
     });
+
+    testWidgets(
+        'navigating to yesterday with prev button switches to yesterday and jump_today returns',
+        (WidgetTester tester) async {
+      final thursday = DateTime(2026, 11, 12);
+      await tester.pumpWidget(createTestSubject(selectedDate: thursday));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Legs + Abs'), findsOneWidget);
+      expect(find.text('TODAY'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('prev_day_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Biceps + Triceps'), findsOneWidget);
+      expect(find.text('YESTERDAY'), findsOneWidget);
+      expect(find.byKey(const ValueKey('jump_today_button')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('jump_today_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Legs + Abs'), findsOneWidget);
+      expect(find.text('TODAY'), findsOneWidget);
+    });
+
+    testWidgets('deleting past workout from Today screen removes session',
+        (WidgetTester tester) async {
+      final wednesday = DateTime(2026, 11, 11);
+      final wedSession = WorkoutSession(
+        id: WorkoutSession.sessionIdFor(wednesday, DateTime.wednesday),
+        date: wednesday,
+        weekday: DateTime.wednesday,
+        workoutName: 'Biceps + Triceps',
+        exerciseSets: {
+          'Barbell Curl': const [
+            WorkoutSet(
+              id: 's1',
+              weightKg: 20,
+              reps: 10,
+              easyReps: 5,
+              mediumReps: 3,
+              hardReps: 2,
+            ),
+          ],
+        },
+      );
+      InMemoryWorkoutSessionRepository.instance.saveSession(wedSession);
+
+      final thursday = DateTime(2026, 11, 12);
+      await tester.pumpWidget(createTestSubject(selectedDate: thursday));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('prev_day_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Biceps + Triceps'), findsOneWidget);
+      final deleteButton = find.byKey(const ValueKey('delete_past_workout_button'));
+      expect(deleteButton, findsOneWidget);
+
+      await tester.ensureVisible(deleteButton);
+      await tester.tap(deleteButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Delete this workout?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(
+        InMemoryWorkoutSessionRepository.instance.getAllSessions(),
+        isEmpty,
+      );
+    });
   });
 }

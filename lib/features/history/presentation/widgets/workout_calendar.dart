@@ -13,11 +13,16 @@ class WorkoutCalendar extends StatefulWidget {
     super.key,
     required this.sessions,
     required this.onOpenSession,
+    this.onOpenEmptyDay,
     this.today,
   });
 
   final List<WorkoutSession> sessions;
   final ValueChanged<WorkoutSession> onOpenSession;
+
+  /// Called when an uncompleted day on or before today is tapped, allowing a
+  /// past workout to be filled in.
+  final ValueChanged<DateTime>? onOpenEmptyDay;
 
   /// Reference date (defaults to now; overridable in tests).
   final DateTime? today;
@@ -169,15 +174,22 @@ class _WorkoutCalendarState extends State<WorkoutCalendar> {
     final session = byDay[date];
     final isToday = date == today;
     final trained = session != null;
+    final canLogPast = !trained &&
+        !date.isAfter(today) &&
+        widget.onOpenEmptyDay != null;
 
     return Padding(
       padding: const EdgeInsets.all(2),
       child: Semantics(
-        button: trained,
-        label: trained ? 'Workout on day $day' : null,
+        button: trained || canLogPast,
+        label: trained
+            ? 'Workout on day $day'
+            : (canLogPast ? 'Log workout for day $day' : null),
         child: InkWell(
           key: ValueKey('calendar-day-$day'),
-          onTap: trained ? () => widget.onOpenSession(session) : null,
+          onTap: trained
+              ? () => widget.onOpenSession(session)
+              : (canLogPast ? () => widget.onOpenEmptyDay!(date) : null),
           customBorder: const CircleBorder(),
           child: Container(
             height: 36,

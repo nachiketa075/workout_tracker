@@ -17,7 +17,9 @@ import '../../../workouts/data/in_memory_workout_session_repository.dart';
 import '../../../workouts/data/workout_session_repository.dart';
 import '../../../workouts/domain/models/exercise.dart';
 import '../../../workouts/domain/models/workout_session.dart';
+import '../../../workouts/domain/services/session_editor.dart';
 import '../../data/in_memory_log_repository.dart';
+import '../../data/set_log.dart';
 import '../../domain/models/drop_stage.dart';
 import '../../domain/models/exercise_equipment.dart';
 import '../../domain/models/workout_set.dart';
@@ -38,17 +40,28 @@ class ExerciseLoggingScreen extends StatefulWidget {
     super.key,
     required this.exercise,
     this.sessionRepository,
+    this.editor,
   });
 
   final Exercise exercise;
   final WorkoutSessionRepository? sessionRepository;
+
+  /// Set when editing a past workout: sets are read from and written to
+  /// this working copy instead of today's sets, and nothing is saved until
+  /// the edit is saved.
+  final SessionEditor? editor;
 
   @override
   State<ExerciseLoggingScreen> createState() => _ExerciseLoggingScreenState();
 }
 
 class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
-  final InMemoryLogRepository _repository = InMemoryLogRepository.instance;
+  late final SetLog _repository =
+      widget.editor ?? InMemoryLogRepository.instance;
+
+  /// Whether a past workout is being edited (see
+  /// [ExerciseLoggingScreen.editor]).
+  bool get _isEditingPast => widget.editor != null;
 
   late final TextEditingController _weightController;
   late final TextEditingController _repsController;
@@ -98,7 +111,14 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
 
     // Remembered equipment, default bar and this exercise's own bar.
     _equipmentOptions = ExerciseEquipment.optionsFor(name);
-    _equipment = _equipmentPrefs.selectedFor(name);
+    // A past workout starts with the equipment its sets were done with.
+    final loggedEquipment =
+        existingSets.isEmpty ? null : existingSets.last.equipment;
+    _equipment = _isEditingPast &&
+            existingSets.isNotEmpty &&
+            _equipmentOptions.contains(loggedEquipment)
+        ? loggedEquipment
+        : _equipmentPrefs.selectedFor(name);
     _useCustomBar = _equipmentPrefs.usesCustomBar(name);
     final customBar = _equipmentPrefs.choiceFor(name)?.customBarWeightKg;
     _customBarController = TextEditingController(
@@ -147,10 +167,11 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
     super.dispose();
   }
 
-  /// Most recent completed session before today that included this
-  /// exercise, used for the "Last time" quick-fill.
+  /// Most recent completed session before today (or before the workout
+  /// being edited) that included this exercise, used for the "Last time"
+  /// quick-fill.
   WorkoutSession? _lastSessionWithExercise() {
-    final now = DateTime.now();
+    final now = widget.editor?.original.date ?? DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final repo =
         widget.sessionRepository ?? InMemoryWorkoutSessionRepository.instance;
@@ -162,7 +183,9 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
         session.date.month,
         session.date.day,
       );
-      if (day.isBefore(today) && session.hasExercise(_historyName)) {
+      if (day.isBefore(today) &&
+          session.id != widget.editor?.original.id &&
+          session.hasExercise(_historyName)) {
         return session;
       }
     }
@@ -200,7 +223,10 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
       _equipment = equipment;
       _validationError = null;
     });
-    _equipmentPrefs.setEquipment(widget.exercise.name, equipment);
+    // Editing a past workout leaves today's remembered equipment alone.
+    if (!_isEditingPast) {
+      _equipmentPrefs.setEquipment(widget.exercise.name, equipment);
+    }
   }
 
   void _setSetType(bool isDropSet) {
@@ -323,7 +349,7 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
       _isDropSet = false;
       _drops.clear();
     });
-    if (RestTimer.instance.autoStart) {
+    if (RestTimer.instance.autoStart && !_isEditingPast) {
       RestTimer.instance.start();
     }
     await _saveOrWarn();
@@ -332,6 +358,8 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
   /// Saves right away; tells the user if the device could not store it.
   /// Returns whether the save was confirmed.
   Future<bool> _saveOrWarn() async {
+    // A past workout is saved when its edit is saved.
+    if (_isEditingPast) return true;
     final messenger = ScaffoldMessenger.of(context);
     try {
       await PersistenceService.instance.saveNow();
@@ -453,6 +481,15 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
                       runSpacing: AppTokens.spaceXs,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        if (widget.editor case final editor?)
+                          StatusChip(
+                            key: const ValueKey('editing_past_chip'),
+                            label:
+                                'Editing · ${formatShortDay(editor.original.date)}',
+                            icon: Icons.edit_calendar_outlined,
+                            color: AppColors.warning,
+                            backgroundColor: AppColors.warningContainer,
+                          ),
                         if (widget.exercise.isOptional)
                           StatusChip(
                             label: 'OPTIONAL',
@@ -706,8 +743,12 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
                 ),
               ),
               const SizedBox(height: AppTokens.spaceLg),
-              const RestTimerCard(),
-              const SizedBox(height: AppTokens.space2xl),
+              // No rest timer while filling in a past workout.
+              if (!_isEditingPast) ...[
+                const RestTimerCard(),
+                const SizedBox(height: AppTokens.space2xl),
+              ] else
+                const SizedBox(height: AppTokens.spaceSm),
               SectionHeader(
                 title: 'CURRENT SETS (${sets.length})',
                 useMicroLabel: true,

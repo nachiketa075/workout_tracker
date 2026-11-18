@@ -15,6 +15,9 @@ import '../../../achievements/domain/models/achievement.dart';
 import '../../../achievements/domain/services/personal_record_service.dart';
 import '../../../achievements/presentation/screens/achievements_screen.dart';
 import '../../../bodyweight/presentation/screens/bodyweight_history_screen.dart';
+import '../../../demo/data/demo_data_service.dart';
+import '../../../history/presentation/screens/edit_workout_screen.dart';
+import '../../../history/presentation/screens/history_screen.dart' show HistoryFormats;
 import '../../../logging/data/in_memory_log_repository.dart';
 import '../../../logging/domain/models/exercise_equipment.dart';
 import '../../../logging/domain/models/workout_set.dart';
@@ -26,6 +29,7 @@ import '../../../workouts/domain/models/daily_workout.dart';
 import '../../../workouts/domain/models/exercise.dart';
 import '../../../workouts/domain/models/workout_session.dart';
 import '../../../workouts/domain/services/progression_suggestion_service.dart';
+import '../../../workouts/domain/services/session_editor.dart';
 import '../../data/in_memory_bodyweight_repository.dart';
 import '../widgets/bodyweight_input_card.dart';
 import '../widgets/exercise_card.dart';
@@ -47,7 +51,8 @@ class TodayScreen extends StatefulWidget {
 
 class _TodayScreenState extends State<TodayScreen> {
   late final TextEditingController _bodyweightController;
-  DateTime? _lastDate;
+  late DateTime _activeDate;
+  DateTime? _lastWidgetDate;
 
   static const List<String> _months = [
     'Jan',
@@ -64,13 +69,31 @@ class _TodayScreenState extends State<TodayScreen> {
     'Dec',
   ];
 
+  DateTime get _effectiveToday {
+    final base = widget.selectedDate ?? DateTime.now();
+    return DateTime(base.year, base.month, base.day);
+  }
+
+  bool get _isToday =>
+      _activeDate.year == _effectiveToday.year &&
+      _activeDate.month == _effectiveToday.month &&
+      _activeDate.day == _effectiveToday.day;
+
+  bool get _isYesterday {
+    final y = _effectiveToday.subtract(const Duration(days: 1));
+    return _activeDate.year == y.year &&
+        _activeDate.month == y.month &&
+        _activeDate.day == y.day;
+  }
+
   @override
   void initState() {
     super.initState();
-    final date = widget.selectedDate ?? DateTime.now();
-    _lastDate = date;
+    final initial = widget.selectedDate ?? DateTime.now();
+    _activeDate = DateTime(initial.year, initial.month, initial.day);
+    _lastWidgetDate = widget.selectedDate;
     final savedWeight =
-        InMemoryBodyweightRepository.instance.getWeightForDate(date);
+        InMemoryBodyweightRepository.instance.getWeightForDate(_activeDate);
     _bodyweightController = TextEditingController(
       text: savedWeight != null
           ? (savedWeight % 1 == 0
@@ -83,20 +106,47 @@ class _TodayScreenState extends State<TodayScreen> {
   @override
   void didUpdateWidget(TodayScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final currentDate = widget.selectedDate ?? DateTime.now();
-    if (_lastDate == null ||
-        _lastDate!.year != currentDate.year ||
-        _lastDate!.month != currentDate.month ||
-        _lastDate!.day != currentDate.day) {
-      _lastDate = currentDate;
+    if (widget.selectedDate != _lastWidgetDate) {
+      _lastWidgetDate = widget.selectedDate;
+      if (widget.selectedDate != null) {
+        _setDate(widget.selectedDate!);
+      }
+    }
+  }
+
+  void _shiftDate(int deltaDays) {
+    final target = _activeDate.add(Duration(days: deltaDays));
+    final targetDay = DateTime(target.year, target.month, target.day);
+    if (targetDay.isAfter(_effectiveToday)) return;
+    _setDate(targetDay);
+  }
+
+  void _goToToday() => _setDate(_effectiveToday);
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _activeDate,
+      firstDate: _effectiveToday.subtract(const Duration(days: 365)),
+      lastDate: _effectiveToday,
+    );
+    if (picked != null) {
+      _setDate(DateTime(picked.year, picked.month, picked.day));
+    }
+  }
+
+  void _setDate(DateTime date) {
+    setState(() {
+      _activeDate = DateTime(date.year, date.month, date.day);
       final savedWeight =
-          InMemoryBodyweightRepository.instance.getWeightForDate(currentDate);
-      _bodyweightController.text = savedWeight != null
+          InMemoryBodyweightRepository.instance.getWeightForDate(_activeDate);
+      final text = savedWeight != null
           ? (savedWeight % 1 == 0
               ? savedWeight.toInt().toString()
               : savedWeight.toString())
           : '';
-    }
+      _bodyweightController.text = text;
+    });
   }
 
   @override
@@ -241,61 +291,246 @@ class _TodayScreenState extends State<TodayScreen> {
     );
   }
 
+  List<WorkoutSet> _setsForPastExercise(
+    WorkoutSession? session,
+    String exerciseName,
+  ) {
+    if (session == null) return const [];
+    final direct = session.exerciseSets[exerciseName];
+    if (direct != null && direct.isNotEmpty) return direct;
+    for (final entry in session.exerciseSets.entries) {
+      if (ExerciseEquipment.exerciseNameOf(entry.key) == exerciseName) {
+        return entry.value;
+      }
+    }
+    return const [];
+  }
+
+  Future<void> _openPastExerciseLogging(
+    Exercise exercise,
+    DailyWorkout workout,
+    WorkoutSession? existingSession,
+  ) async {
+    final sessionToEdit = existingSession ??
+        WorkoutSession(
+          id: WorkoutSession.sessionIdFor(_activeDate, workout.weekday),
+          date: DateTime(_activeDate.year, _activeDate.month, _activeDate.day),
+          weekday: workout.weekday,
+          workoutName: workout.title,
+          exerciseSets: const {},
+        );
+
+    final editor = SessionEditor(sessionToEdit);
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => ExerciseLoggingScreen(
+          exercise: exercise,
+          editor: editor,
+        ),
+      ),
+    );
+    if (!mounted) return;
+
+    if (editor.hasChanges) {
+      if (editor.totalSets == 0) {
+        if (existingSession != null) {
+          InMemoryWorkoutSessionRepository.instance
+              .deleteSession(existingSession.id);
+          InMemoryAchievementRepository.instance
+              .removeAchievementsForSession(existingSession.id);
+          PersonalRecordService.instance.recalculateFrom(
+            from: existingSession.date,
+            sessionRepository: InMemoryWorkoutSessionRepository.instance,
+            achievementRepository: InMemoryAchievementRepository.instance,
+          );
+          DemoDataService.instance.dataVersion.value++;
+          await PersistenceService.instance.saveNow();
+        }
+      } else {
+        final updated = editor.buildSession();
+        InMemoryWorkoutSessionRepository.instance.saveSession(updated);
+        PersonalRecordService.instance.recalculateFrom(
+          from: updated.date,
+          sessionRepository: InMemoryWorkoutSessionRepository.instance,
+          achievementRepository: InMemoryAchievementRepository.instance,
+        );
+        DemoDataService.instance.dataVersion.value++;
+        await PersistenceService.instance.saveNow();
+      }
+      setState(() {});
+    }
+  }
+
+  Future<void> _openPastWorkoutEditor(
+    DailyWorkout workout,
+    WorkoutSession? existingSession,
+  ) async {
+    final sessionToEdit = existingSession ??
+        WorkoutSession(
+          id: WorkoutSession.sessionIdFor(_activeDate, workout.weekday),
+          date: DateTime(_activeDate.year, _activeDate.month, _activeDate.day),
+          weekday: workout.weekday,
+          workoutName: workout.title,
+          exerciseSets: const {},
+        );
+    final updated = await Navigator.of(context).push<WorkoutSession>(
+      MaterialPageRoute(
+        builder: (_) => EditWorkoutScreen(session: sessionToEdit),
+      ),
+    );
+    if (updated != null && mounted) {
+      DemoDataService.instance.dataVersion.value++;
+      setState(() {});
+    }
+  }
+
+  Future<void> _confirmDeletePastWorkout(WorkoutSession session) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete this workout?'),
+        content: Text(
+          '${session.workoutName} on ${HistoryFormats.longDate(session.date)} '
+          'and the personal records earned in it will be removed. '
+          'This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    InMemoryWorkoutSessionRepository.instance.deleteSession(session.id);
+    InMemoryAchievementRepository.instance
+        .removeAchievementsForSession(session.id);
+    PersonalRecordService.instance.recalculateFrom(
+      from: session.date,
+      sessionRepository: InMemoryWorkoutSessionRepository.instance,
+      achievementRepository: InMemoryAchievementRepository.instance,
+    );
+    DemoDataService.instance.dataVersion.value++;
+    await PersistenceService.instance.saveNow();
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Deleted ${session.workoutName} workout.'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      setState(() {});
+    }
+  }
+
   Widget _buildExerciseCard(
     int index,
     DailyWorkout workout,
     DateTime date,
+    WorkoutSession? pastSession,
   ) {
     final exercise = workout.exercises[index];
+    final loggedSetCount = _isToday
+        ? InMemoryLogRepository.instance
+            .getSetsForExercise(exercise.name)
+            .length
+        : _setsForPastExercise(pastSession, exercise.name).length;
+
     return FadeSlideIn(
       index: index + 1,
       child: ExerciseCard(
-      index: index + 1,
-      exercise: exercise,
-      comparison: ProgressionSuggestionService.instance.compareExerciseHistory(
-        exerciseName:
-            EquipmentPreferences.instance.historyNameFor(exercise.name),
-        workoutName: workout.title,
-        weekday: workout.weekday,
-        currentDate: date,
-        sessionRepository: InMemoryWorkoutSessionRepository.instance,
-        workoutNameAliases: workout.previousTitles,
-      ),
-      loggedSetCount: InMemoryLogRepository.instance
-          .getSetsForExercise(exercise.name)
-          .length,
-      onTap: () => _openExerciseLogging(exercise),
+        index: index + 1,
+        exercise: exercise,
+        comparison:
+            ProgressionSuggestionService.instance.compareExerciseHistory(
+          exerciseName:
+              EquipmentPreferences.instance.historyNameFor(exercise.name),
+          workoutName: workout.title,
+          weekday: workout.weekday,
+          currentDate: date,
+          sessionRepository: InMemoryWorkoutSessionRepository.instance,
+          workoutNameAliases: workout.previousTitles,
+        ),
+        loggedSetCount: loggedSetCount,
+        onTap: () {
+          if (_isToday) {
+            _openExerciseLogging(exercise);
+          } else {
+            _openPastExerciseLogging(exercise, workout, pastSession);
+          }
+        },
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final date = widget.selectedDate ?? DateTime.now();
+    final date = _activeDate;
     final DailyWorkout workout = WorkoutSchedule.getWorkoutForDate(date);
     final sessionId = _sessionKeyForDate(date, workout.weekday);
-    final isCompleted =
-        InMemoryWorkoutSessionRepository.instance.getSessionById(sessionId) !=
-            null;
-    final List<Achievement> sessionPRs = InMemoryAchievementRepository.instance
-        .getAchievementsForSession(sessionId);
+    final allSessions =
+        InMemoryWorkoutSessionRepository.instance.getAllSessions();
+    final pastSession = allSessions.where((s) {
+      return s.date.year == date.year &&
+          s.date.month == date.month &&
+          s.date.day == date.day;
+    }).firstOrNull ??
+        InMemoryWorkoutSessionRepository.instance.getSessionById(sessionId);
+
+    final isCompleted = pastSession != null;
+    final List<Achievement> sessionPRs = isCompleted
+        ? InMemoryAchievementRepository.instance
+            .getAchievementsForSession(pastSession.id)
+        : const [];
     final int totalPrCount =
         InMemoryAchievementRepository.instance.getAllAchievements().length;
 
-    final int totalLoggedSets = workout.exercises.fold<int>(
-      0,
-      (sum, ex) =>
-          sum +
-          InMemoryLogRepository.instance.getSetsForExercise(ex.name).length,
-    );
+    final int totalLoggedSets = _isToday
+        ? (InMemoryLogRepository.instance.getAllSets().isNotEmpty
+            ? workout.exercises.fold<int>(
+                0,
+                (sum, ex) =>
+                    sum +
+                    InMemoryLogRepository.instance
+                        .getSetsForExercise(ex.name)
+                        .length,
+              )
+            : (pastSession?.totalSets ?? 0))
+        : (pastSession?.totalSets ?? 0);
 
-    final int completedExerciseCount = workout.exercises
-        .where(
-          (ex) => InMemoryLogRepository.instance
-              .getSetsForExercise(ex.name)
-              .isNotEmpty,
-        )
-        .length;
+    final int completedExerciseCount = _isToday
+        ? (InMemoryLogRepository.instance.getAllSets().isNotEmpty
+            ? workout.exercises
+                .where(
+                  (ex) => InMemoryLogRepository.instance
+                      .getSetsForExercise(ex.name)
+                      .isNotEmpty,
+                )
+                .length
+            : workout.exercises
+                .where(
+                  (ex) =>
+                      _setsForPastExercise(pastSession, ex.name).isNotEmpty,
+                )
+                .length)
+        : workout.exercises
+            .where(
+              (ex) =>
+                  _setsForPastExercise(pastSession, ex.name).isNotEmpty,
+            )
+            .length;
+
+    final eyebrowText = _isToday
+        ? 'TODAY'
+        : (_isYesterday ? 'YESTERDAY' : 'PAST WORKOUT');
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -305,9 +540,116 @@ class _TodayScreenState extends State<TodayScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Date Navigator Strip
+              Container(
+                margin: const EdgeInsets.only(bottom: AppTokens.spaceSm),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+                  border: Border.all(color: AppColors.borderSubtle),
+                ),
+                child: Row(
+                  children: [
+                    IconButton(
+                      key: const ValueKey('prev_day_button'),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                      icon: const Icon(Icons.chevron_left_rounded),
+                      color: AppColors.textPrimary,
+                      tooltip: 'Previous day',
+                      onPressed: () => _shiftDate(-1),
+                    ),
+                    Expanded(
+                      child: InkWell(
+                        onTap: _pickDate,
+                        borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.calendar_today_rounded,
+                                size: 14,
+                                color: _isToday
+                                    ? AppColors.primary
+                                    : AppColors.textSecondary,
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  _isToday
+                                      ? 'Today · ${_months[_activeDate.month - 1]} ${_activeDate.day}'
+                                      : (_isYesterday
+                                          ? 'Yesterday · ${_months[_activeDate.month - 1]} ${_activeDate.day}'
+                                          : HistoryFormats.shortDate(_activeDate)),
+                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
+                                  style: AppTypography.labelLarge.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: _isToday
+                                        ? AppColors.textPrimary
+                                        : AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('next_day_button'),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                      icon: const Icon(Icons.chevron_right_rounded),
+                      color: _activeDate.isBefore(_effectiveToday)
+                          ? AppColors.textPrimary
+                          : AppColors.textMuted.withValues(alpha: 0.3),
+                      tooltip: 'Next day',
+                      onPressed: _activeDate.isBefore(_effectiveToday)
+                          ? () => _shiftDate(1)
+                          : null,
+                    ),
+                    if (!_isToday)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: InkWell(
+                          key: const ValueKey('jump_today_button'),
+                          onTap: _goToToday,
+                          borderRadius:
+                              BorderRadius.circular(AppTokens.radiusPill),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryContainer,
+                              borderRadius:
+                                  BorderRadius.circular(AppTokens.radiusPill),
+                            ),
+                            child: Text(
+                              'Today',
+                              style: AppTypography.labelSmall.copyWith(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+
               // Dashboard Hero Header
               ScreenTopHeader(
-                eyebrow: 'TODAY',
+                eyebrow: eyebrowText,
                 subtitle: _formatDate(date, workout.dayName),
                 title: workout.title,
                 trailing: InkWell(
@@ -377,7 +719,11 @@ class _TodayScreenState extends State<TodayScreen> {
               SectionHeader(
                 title: workout.isRestDay
                     ? 'OPTIONAL EXTRAS'
-                    : "TODAY'S WORKOUT",
+                    : (_isToday
+                        ? "TODAY'S WORKOUT"
+                        : (_isYesterday
+                            ? "YESTERDAY'S WORKOUT"
+                            : "WORKOUT ON ${_months[_activeDate.month - 1].toUpperCase()} ${_activeDate.day}")),
                 useMicroLabel: true,
                 trailingText: isCompleted
                     ? 'Completed'
@@ -394,7 +740,8 @@ class _TodayScreenState extends State<TodayScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         for (var i = 0; i < workout.exercises.length; i++)
-                          _buildExerciseCard(i, workout, date),
+                          _buildExerciseCard(
+                              i, workout, date, pastSession),
                       ],
                     );
                   }
@@ -407,12 +754,14 @@ class _TodayScreenState extends State<TodayScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
-                            child: _buildExerciseCard(i, workout, date),
+                            child: _buildExerciseCard(
+                                i, workout, date, pastSession),
                           ),
                           const SizedBox(width: AppTokens.spaceMd),
                           Expanded(
                             child: hasSecond
-                                ? _buildExerciseCard(i + 1, workout, date)
+                                ? _buildExerciseCard(
+                                    i + 1, workout, date, pastSession)
                                 : const SizedBox.shrink(),
                           ),
                         ],
@@ -425,27 +774,59 @@ class _TodayScreenState extends State<TodayScreen> {
 
               const SizedBox(height: AppTokens.spaceSm),
 
-              // Complete Workout Action
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
-                switchInCurve: Curves.easeOutBack,
-                transitionBuilder: (child, animation) => ScaleTransition(
-                  scale: Tween(begin: 0.9, end: 1.0).animate(animation),
-                  child: FadeTransition(opacity: animation, child: child),
+              if (_isToday)
+                // Complete Workout Action for Today
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  switchInCurve: Curves.easeOutBack,
+                  transitionBuilder: (child, animation) => ScaleTransition(
+                    scale: Tween(begin: 0.9, end: 1.0).animate(animation),
+                    child: FadeTransition(opacity: animation, child: child),
+                  ),
+                  child: PremiumButton(
+                    key: ValueKey(isCompleted),
+                    label: isCompleted
+                        ? 'Workout Completed ✓'
+                        : 'Complete Workout',
+                    icon: isCompleted
+                        ? Icons.check_circle_rounded
+                        : Icons.check_circle_outline_rounded,
+                    variant: isCompleted
+                        ? PremiumButtonVariant.completed
+                        : PremiumButtonVariant.primary,
+                    onPressed: () => _onCompleteWorkout(workout, date),
+                  ),
+                )
+              else if (isCompleted) ...[
+                // Past completed workout actions: Edit or Delete
+                PremiumButton(
+                  key: const ValueKey('edit_past_workout_button'),
+                  label: 'Edit Workout (${workout.title})',
+                  icon: Icons.edit_outlined,
+                  variant: PremiumButtonVariant.primary,
+                  onPressed: () =>
+                      _openPastWorkoutEditor(workout, pastSession),
                 ),
-                child: PremiumButton(
-                key: ValueKey(isCompleted),
-                label:
-                    isCompleted ? 'Workout Completed ✓' : 'Complete Workout',
-                icon: isCompleted
-                    ? Icons.check_circle_rounded
-                    : Icons.check_circle_outline_rounded,
-                variant: isCompleted
-                    ? PremiumButtonVariant.completed
-                    : PremiumButtonVariant.primary,
-                onPressed: () => _onCompleteWorkout(workout, date),
-              ),
-              ),
+                const SizedBox(height: AppTokens.spaceSm),
+                PremiumButton(
+                  key: const ValueKey('delete_past_workout_button'),
+                  label: 'Delete This Workout',
+                  icon: Icons.delete_outline_rounded,
+                  variant: PremiumButtonVariant.secondary,
+                  onPressed: () => _confirmDeletePastWorkout(pastSession),
+                ),
+              ] else ...[
+                // Past unlogged day: Log workout
+                PremiumButton(
+                  key: const ValueKey('log_past_workout_button'),
+                  label: _isYesterday
+                      ? 'Log Workout for Yesterday'
+                      : 'Log Workout for ${_months[_activeDate.month - 1]} ${_activeDate.day}',
+                  icon: Icons.add_rounded,
+                  variant: PremiumButtonVariant.primary,
+                  onPressed: () => _openPastWorkoutEditor(workout, null),
+                ),
+              ],
             ],
           ),
         ),

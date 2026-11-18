@@ -1,16 +1,18 @@
 import '../../../core/persistence/app_data_changes.dart';
 import '../domain/models/workout_set.dart';
+import 'set_log.dart';
 
 /// In-memory repository for storing and managing workout sets during the
 /// session. Changes are reported through [AppDataChanges] so the persistence
 /// layer can write them to local storage.
-class InMemoryLogRepository {
+class InMemoryLogRepository implements SetLog {
   InMemoryLogRepository._();
   static final InMemoryLogRepository instance = InMemoryLogRepository._();
 
   final Map<String, List<WorkoutSet>> _store = {};
 
   /// Retrieves an unmodifiable list of logged sets for a specific exercise.
+  @override
   List<WorkoutSet> getSetsForExercise(String exerciseName) {
     return List.unmodifiable(_store[exerciseName] ?? const []);
   }
@@ -22,6 +24,7 @@ class InMemoryLogRepository {
       };
 
   /// Appends a new set to the exercise's log.
+  @override
   void addSet(String exerciseName, WorkoutSet set) {
     final list = _store.putIfAbsent(exerciseName, () => []);
     list.add(set);
@@ -29,6 +32,7 @@ class InMemoryLogRepository {
   }
 
   /// Updates an existing set for an exercise.
+  @override
   void updateSet(String exerciseName, WorkoutSet updatedSet) {
     final list = _store[exerciseName];
     if (list != null) {
@@ -41,6 +45,7 @@ class InMemoryLogRepository {
   }
 
   /// Deletes a set by its ID.
+  @override
   void deleteSet(String exerciseName, String setId) {
     final list = _store[exerciseName];
     if (list != null) {

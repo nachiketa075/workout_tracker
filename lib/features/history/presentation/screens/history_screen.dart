@@ -17,8 +17,10 @@ import '../../../workouts/data/in_memory_workout_session_repository.dart';
 import '../../../workouts/domain/models/workout_session.dart';
 import '../../domain/session_comparison.dart';
 import 'compare_sessions_screen.dart';
+import 'edit_workout_screen.dart';
 import 'history_session_detail_screen.dart';
 import '../widgets/workout_calendar.dart';
+import '../../../workouts/data/workout_schedule.dart';
 
 /// Date and number formatting shared by the history screens.
 abstract final class HistoryFormats {
@@ -97,6 +99,25 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
+  Future<void> _openEmptyDay(DateTime date) async {
+    final planned = WorkoutSchedule.getWorkoutForDate(date);
+    final session = WorkoutSession(
+      id: WorkoutSession.sessionIdFor(date, planned.weekday),
+      date: DateTime(date.year, date.month, date.day),
+      weekday: planned.weekday,
+      workoutName: planned.title,
+      exerciseSets: const {},
+    );
+    final updated = await Navigator.of(context).push<WorkoutSession>(
+      MaterialPageRoute(
+        builder: (_) => EditWorkoutScreen(session: session),
+      ),
+    );
+    if (updated != null && mounted) {
+      setState(() {});
+    }
+  }
+
   Future<void> _openCompare() async {
     await Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => const CompareSessionsScreen()));
@@ -157,6 +178,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   child: WorkoutCalendar(
                     sessions: sessions,
                     onOpenSession: _openSession,
+                    onOpenEmptyDay: _openEmptyDay,
                   ),
                 ),
                 const SizedBox(height: AppTokens.spaceXl),
@@ -302,10 +324,23 @@ class _SessionCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Icon(
-                Icons.arrow_forward_rounded,
-                size: 18,
-                color: AppColors.textMuted,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Edit',
+                    style: AppTypography.labelSmall.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.edit_outlined,
+                    size: 14,
+                    color: AppColors.primary,
+                  ),
+                ],
               ),
             ],
           ),

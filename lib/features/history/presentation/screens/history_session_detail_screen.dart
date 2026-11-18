@@ -18,15 +18,35 @@ import '../../../logging/presentation/widgets/set_details.dart';
 import '../../../today/data/in_memory_bodyweight_repository.dart';
 import '../../../workouts/data/in_memory_workout_session_repository.dart';
 import '../../../workouts/domain/models/workout_session.dart';
+import '../../../workouts/domain/services/session_editor.dart';
 import 'compare_sessions_screen.dart';
+import 'edit_workout_screen.dart';
 import 'history_screen.dart' show HistoryFormats;
 
-/// Read-only breakdown of a completed [WorkoutSession]: every exercise with
-/// its sets, plus the personal records earned in that session.
-class HistorySessionDetailScreen extends StatelessWidget {
+/// Breakdown of a completed [WorkoutSession]: every exercise with its sets,
+/// plus the personal records earned in that session. Workouts from the last
+/// [SessionEditor.editableDays] days can be edited from here.
+class HistorySessionDetailScreen extends StatefulWidget {
   const HistorySessionDetailScreen({super.key, required this.session});
 
   final WorkoutSession session;
+
+  @override
+  State<HistorySessionDetailScreen> createState() =>
+      _HistorySessionDetailScreenState();
+}
+
+class _HistorySessionDetailScreenState
+    extends State<HistorySessionDetailScreen> {
+  /// The workout as last saved (it changes when the workout is edited).
+  late WorkoutSession session = widget.session;
+
+  Future<void> _openEditor() async {
+    final updated = await Navigator.of(context).push<WorkoutSession>(
+      MaterialPageRoute(builder: (_) => EditWorkoutScreen(session: session)),
+    );
+    if (updated != null && mounted) setState(() => session = updated);
+  }
 
   Future<void> _confirmDelete(BuildContext context) async {
     final confirmed = await showDialog<bool>(
@@ -102,6 +122,11 @@ class HistorySessionDetailScreen extends StatelessWidget {
       (sum, record) =>
           sum + record.sets.fold<double>(0, (s, set) => s + set.volume),
     );
+    final canEdit = SessionEditor.canEdit(session.date);
+    final now = DateTime.now();
+    final isToday = session.date.year == now.year &&
+        session.date.month == now.month &&
+        session.date.day == now.day;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -110,6 +135,13 @@ class HistorySessionDetailScreen extends StatelessWidget {
         elevation: 0,
         leading: BackButton(color: AppColors.textPrimary),
         actions: [
+          if (canEdit)
+            IconButton(
+              key: const ValueKey('appbar_edit_workout_button'),
+              tooltip: 'Edit workout',
+              icon: Icon(Icons.edit_outlined, color: AppColors.primary),
+              onPressed: _openEditor,
+            ),
           IconButton(
             tooltip: 'Delete workout',
             icon: Icon(Icons.delete_outline_rounded, color: AppColors.error),
@@ -153,14 +185,83 @@ class HistorySessionDetailScreen extends StatelessWidget {
                     label: '${HistoryFormats.compactKg(totalVolume)} volume',
                   ),
                   if (bodyweight != null)
-                    StatusChip(
-                      label:
-                          'Bodyweight ${Achievement.formatWeight(bodyweight)} kg',
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        StatusChip(
+                          label:
+                              'Bodyweight ${Achievement.formatWeight(bodyweight)} kg',
+                        ),
+                        IconButton(
+                          tooltip: 'Remove bodyweight',
+                          icon: Icon(
+                            Icons.close_rounded,
+                            size: 16,
+                            color: AppColors.textMuted,
+                          ),
+                          padding: const EdgeInsets.only(left: 4),
+                          constraints: const BoxConstraints(),
+                          onPressed: () async {
+                            final confirm = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text('Remove bodyweight?'),
+                                content: Text(
+                                  'Remove bodyweight entry (${Achievement.formatWeight(bodyweight)} kg) for this day?',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx, false),
+                                    child: const Text('Cancel'),
+                                  ),
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx, true),
+                                    child: Text(
+                                      'Remove',
+                                      style: TextStyle(color: AppColors.error),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirm == true) {
+                              InMemoryBodyweightRepository.instance.setBodyweight(
+                                session.date,
+                                null,
+                              );
+                              await PersistenceService.instance.saveNow();
+                              if (mounted) setState(() {});
+                            }
+                          },
+                        ),
+                      ],
                     ),
                 ],
               ),
-              if (previousCount > 0) ...[
+              if (canEdit) ...[
                 const SizedBox(height: AppTokens.spaceLg),
+                PremiumButton(
+                  key: const ValueKey('edit_workout_button'),
+                  label: 'Edit workout',
+                  icon: Icons.edit_outlined,
+                  variant: PremiumButtonVariant.primary,
+                  onPressed: _openEditor,
+                ),
+              ] else ...[
+                const SizedBox(height: AppTokens.spaceMd),
+                Text(
+                  isToday
+                      ? "To change today's workout, edit its sets on the "
+                          'Today tab and tap Complete Workout again.'
+                      : 'Only workouts from the last '
+                          '${SessionEditor.editableDays} days can be edited.',
+                  style: AppTypography.bodySmall.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+              if (previousCount > 0) ...[
+                const SizedBox(height: AppTokens.spaceSm),
                 PremiumButton(
                   label: 'Compare with previous sessions',
                   icon: Icons.compare_arrows_rounded,

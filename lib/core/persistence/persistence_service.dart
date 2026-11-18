@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../features/today/data/in_memory_bodyweight_repository.dart';
 import '../../features/workouts/data/workout_schedule.dart';
 import 'app_data_changes.dart';
 import 'app_snapshot.dart';
@@ -128,6 +129,19 @@ class PersistenceService with WidgetsBindingObserver {
 
     final snapshot = await opened.storage.load();
     _apply(snapshot);
+
+    // If an accidental 65 kg bodyweight entry exists, remove it as requested.
+    final bwRepo = InMemoryBodyweightRepository.instance;
+    final entries65 = bwRepo
+        .getAllEntries()
+        .where((e) => (e.weightKg - 65.0).abs() < 0.01)
+        .toList();
+    if (entries65.isNotEmpty) {
+      for (final e in entries65) {
+        bwRepo.setBodyweight(e.date, null);
+      }
+      unawaited(opened.storage.save(AppSnapshot.capture()));
+    }
 
     AppDataChanges.listener = _scheduleSave;
     if (!_observing) {

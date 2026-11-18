@@ -56,6 +56,19 @@ enum ExerciseEquipment {
           ? exerciseName
           : '$exerciseName — ${equipment.historyLabel}';
 
+  /// The exercise a [historyName] belongs to (e.g. "Preacher Curl" for
+  /// "Preacher Curl — Barbell"); other names are returned unchanged.
+  static String exerciseNameOf(String historyName) {
+    for (final equipment in values) {
+      final suffix = ' — ${equipment.historyLabel}';
+      if (!historyName.endsWith(suffix)) continue;
+      final name =
+          historyName.substring(0, historyName.length - suffix.length);
+      if (splitsHistory(name)) return name;
+    }
+    return historyName;
+  }
+
   static ExerciseEquipment? tryParse(Object? name) {
     for (final value in values) {
       if (value.name == name) return value;

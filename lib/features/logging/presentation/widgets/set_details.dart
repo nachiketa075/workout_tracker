@@ -14,6 +14,16 @@ import 'rep_effort_breakdown_input.dart';
 String formatKg(double kg) =>
     kg % 1 == 0 ? kg.toInt().toString() : kg.toString();
 
+/// `Thu, Nov 12`.
+String formatShortDay(DateTime date) {
+  const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  return '${weekdays[date.weekday - 1]}, ${months[date.month - 1]} ${date.day}';
+}
+
 /// Label for the weight field, depending on the equipment in use.
 String weightFieldLabel(ExerciseEquipment? equipment) {
   switch (equipment) {

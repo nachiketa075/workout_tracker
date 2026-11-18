@@ -55,6 +55,32 @@ class PersonalRecordService {
     return List.unmodifiable(newlyAdded);
   }
 
+  /// Works out again the records of every workout on or after [from]. Used
+  /// after a past workout is edited, because its sets were also the
+  /// baseline that later workouts were compared with.
+  void recalculateFrom({
+    required DateTime from,
+    required WorkoutSessionRepository sessionRepository,
+    required AchievementRepository achievementRepository,
+  }) {
+    final fromDay = _dateOnly(from);
+    final affected = sessionRepository
+        .getAllSessions()
+        .where((s) => !_dateOnly(s.date).isBefore(fromDay))
+        .toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+    for (final session in affected) {
+      achievementRepository.removeAchievementsForSession(session.id);
+    }
+    for (final session in affected) {
+      evaluateAndRecordSessionPRs(
+        completedSession: session,
+        sessionRepository: sessionRepository,
+        achievementRepository: achievementRepository,
+      );
+    }
+  }
+
   /// Pure detection method returning all Personal Records beaten in
   /// [completedSession] compared strictly against [priorSessions].
   List<Achievement> detectPRsForSession({
