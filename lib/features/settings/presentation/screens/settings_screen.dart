@@ -11,6 +11,7 @@ import '../../../../core/widgets/screen_top_header.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../demo/data/demo_data_service.dart';
 import '../widgets/backup_card.dart';
+import '../widgets/bar_weight_card.dart';
 
 /// Settings screen matching the clean light mobile design system while preserving
 /// the global Black & White grayscale toggle.
@@ -91,6 +92,11 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ),
                   ),
+                  const SizedBox(height: AppTokens.spaceXl),
+
+                  // Equipment Section
+                  const SectionHeader(title: 'Equipment'),
+                  const BarWeightCard(),
                   const SizedBox(height: AppTokens.spaceXl),
 
                   // Backup Section

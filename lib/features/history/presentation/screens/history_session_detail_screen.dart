@@ -14,6 +14,7 @@ import '../../../achievements/data/in_memory_achievement_repository.dart';
 import '../../../achievements/domain/models/achievement.dart';
 import '../../../demo/data/demo_data_service.dart';
 import '../../../logging/domain/models/workout_set.dart';
+import '../../../logging/presentation/widgets/set_details.dart';
 import '../../../today/data/in_memory_bodyweight_repository.dart';
 import '../../../workouts/data/in_memory_workout_session_repository.dart';
 import '../../../workouts/domain/models/workout_session.dart';
@@ -309,11 +310,35 @@ class _ExerciseRecordCard extends StatelessWidget {
                     ),
                   ),
                   Expanded(
-                    child: Text(
-                      '${Achievement.formatWeight(record.sets[i].weightKg)} kg × ${record.sets[i].reps}',
-                      style: AppTypography.labelMedium.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              '${Achievement.formatWeight(record.sets[i].weightKg)} kg × ${record.sets[i].reps}',
+                              style: AppTypography.labelMedium.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (record.sets[i].isDropSet) const DropSetBadge(),
+                          ],
+                        ),
+                        if (equipmentNote(record.sets[i]) case final note?)
+                          Text(
+                            note,
+                            style: AppTypography.bodySmall.copyWith(
+                              color: AppColors.textMuted,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        // Drops are part of this one set.
+                        if (record.sets[i].drops.isNotEmpty)
+                          DropStagesSummary(set: record.sets[i]),
+                      ],
                     ),
                   ),
                   Flexible(

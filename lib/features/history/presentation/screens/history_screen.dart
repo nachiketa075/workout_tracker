@@ -278,6 +278,10 @@ class _SessionCard extends StatelessWidget {
         .getAchievementsForSession(session.id)
         .length;
     final exerciseCount = session.exerciseSets.length;
+    final dropSets = session.exerciseSets.values.fold<int>(
+      0,
+      (n, sets) => n + sets.where((s) => s.isDropSet).length,
+    );
 
     return PremiumCard(
       onTap: onTap,
@@ -323,6 +327,13 @@ class _SessionCard extends StatelessWidget {
                     '$exerciseCount ${exerciseCount == 1 ? 'exercise' : 'exercises'}',
               ),
               StatusChip(label: '${session.totalSets} sets'),
+              if (dropSets > 0)
+                StatusChip(
+                  label: '$dropSets drop set${dropSets == 1 ? '' : 's'}',
+                  icon: Icons.trending_down_rounded,
+                  color: AppColors.warning,
+                  backgroundColor: AppColors.warningContainer,
+                ),
               if (prCount > 0)
                 StatusChip(
                   label: '$prCount PR${prCount == 1 ? '' : 's'}',

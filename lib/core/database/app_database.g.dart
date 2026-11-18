@@ -1261,6 +1261,54 @@ class $SessionSetsTable extends SessionSets
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _isDropSetMeta = const VerificationMeta(
+    'isDropSet',
+  );
+  @override
+  late final GeneratedColumn<bool> isDropSet = GeneratedColumn<bool>(
+    'is_drop_set',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_drop_set" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _equipmentMeta = const VerificationMeta(
+    'equipment',
+  );
+  @override
+  late final GeneratedColumn<String> equipment = GeneratedColumn<String>(
+    'equipment',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _rodWeightKgMeta = const VerificationMeta(
+    'rodWeightKg',
+  );
+  @override
+  late final GeneratedColumn<double> rodWeightKg = GeneratedColumn<double>(
+    'rod_weight_kg',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _dropStagesMeta = const VerificationMeta(
+    'dropStages',
+  );
+  @override
+  late final GeneratedColumn<String> dropStages = GeneratedColumn<String>(
+    'drop_stages',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     createdAt,
@@ -1275,6 +1323,10 @@ class $SessionSetsTable extends SessionSets
     easyReps,
     mediumReps,
     hardReps,
+    isDropSet,
+    equipment,
+    rodWeightKg,
+    dropStages,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1385,6 +1437,33 @@ class $SessionSetsTable extends SessionSets
     } else if (isInserting) {
       context.missing(_hardRepsMeta);
     }
+    if (data.containsKey('is_drop_set')) {
+      context.handle(
+        _isDropSetMeta,
+        isDropSet.isAcceptableOrUnknown(data['is_drop_set']!, _isDropSetMeta),
+      );
+    }
+    if (data.containsKey('equipment')) {
+      context.handle(
+        _equipmentMeta,
+        equipment.isAcceptableOrUnknown(data['equipment']!, _equipmentMeta),
+      );
+    }
+    if (data.containsKey('rod_weight_kg')) {
+      context.handle(
+        _rodWeightKgMeta,
+        rodWeightKg.isAcceptableOrUnknown(
+          data['rod_weight_kg']!,
+          _rodWeightKgMeta,
+        ),
+      );
+    }
+    if (data.containsKey('drop_stages')) {
+      context.handle(
+        _dropStagesMeta,
+        dropStages.isAcceptableOrUnknown(data['drop_stages']!, _dropStagesMeta),
+      );
+    }
     return context;
   }
 
@@ -1442,6 +1521,22 @@ class $SessionSetsTable extends SessionSets
         DriftSqlType.int,
         data['${effectivePrefix}hard_reps'],
       )!,
+      isDropSet: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_drop_set'],
+      )!,
+      equipment: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}equipment'],
+      ),
+      rodWeightKg: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}rod_weight_kg'],
+      ),
+      dropStages: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}drop_stages'],
+      ),
     );
   }
 
@@ -1464,6 +1559,15 @@ class SessionSetRow extends DataClass implements Insertable<SessionSetRow> {
   final int easyReps;
   final int mediumReps;
   final int hardReps;
+
+  /// Added in schema v2. Older rows read as normal sets without equipment.
+  final bool isDropSet;
+  final String? equipment;
+  final double? rodWeightKg;
+
+  /// Added in schema v3: a drop set's drops as a JSON list of
+  /// `{weightKg, reps}`, kept inside this one set. Null for normal sets.
+  final String? dropStages;
   const SessionSetRow({
     required this.createdAt,
     required this.updatedAt,
@@ -1477,6 +1581,10 @@ class SessionSetRow extends DataClass implements Insertable<SessionSetRow> {
     required this.easyReps,
     required this.mediumReps,
     required this.hardReps,
+    required this.isDropSet,
+    this.equipment,
+    this.rodWeightKg,
+    this.dropStages,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1495,6 +1603,16 @@ class SessionSetRow extends DataClass implements Insertable<SessionSetRow> {
     map['easy_reps'] = Variable<int>(easyReps);
     map['medium_reps'] = Variable<int>(mediumReps);
     map['hard_reps'] = Variable<int>(hardReps);
+    map['is_drop_set'] = Variable<bool>(isDropSet);
+    if (!nullToAbsent || equipment != null) {
+      map['equipment'] = Variable<String>(equipment);
+    }
+    if (!nullToAbsent || rodWeightKg != null) {
+      map['rod_weight_kg'] = Variable<double>(rodWeightKg);
+    }
+    if (!nullToAbsent || dropStages != null) {
+      map['drop_stages'] = Variable<String>(dropStages);
+    }
     return map;
   }
 
@@ -1514,6 +1632,16 @@ class SessionSetRow extends DataClass implements Insertable<SessionSetRow> {
       easyReps: Value(easyReps),
       mediumReps: Value(mediumReps),
       hardReps: Value(hardReps),
+      isDropSet: Value(isDropSet),
+      equipment: equipment == null && nullToAbsent
+          ? const Value.absent()
+          : Value(equipment),
+      rodWeightKg: rodWeightKg == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rodWeightKg),
+      dropStages: dropStages == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dropStages),
     );
   }
 
@@ -1535,6 +1663,10 @@ class SessionSetRow extends DataClass implements Insertable<SessionSetRow> {
       easyReps: serializer.fromJson<int>(json['easyReps']),
       mediumReps: serializer.fromJson<int>(json['mediumReps']),
       hardReps: serializer.fromJson<int>(json['hardReps']),
+      isDropSet: serializer.fromJson<bool>(json['isDropSet']),
+      equipment: serializer.fromJson<String?>(json['equipment']),
+      rodWeightKg: serializer.fromJson<double?>(json['rodWeightKg']),
+      dropStages: serializer.fromJson<String?>(json['dropStages']),
     );
   }
   @override
@@ -1553,6 +1685,10 @@ class SessionSetRow extends DataClass implements Insertable<SessionSetRow> {
       'easyReps': serializer.toJson<int>(easyReps),
       'mediumReps': serializer.toJson<int>(mediumReps),
       'hardReps': serializer.toJson<int>(hardReps),
+      'isDropSet': serializer.toJson<bool>(isDropSet),
+      'equipment': serializer.toJson<String?>(equipment),
+      'rodWeightKg': serializer.toJson<double?>(rodWeightKg),
+      'dropStages': serializer.toJson<String?>(dropStages),
     };
   }
 
@@ -1569,6 +1705,10 @@ class SessionSetRow extends DataClass implements Insertable<SessionSetRow> {
     int? easyReps,
     int? mediumReps,
     int? hardReps,
+    bool? isDropSet,
+    Value<String?> equipment = const Value.absent(),
+    Value<double?> rodWeightKg = const Value.absent(),
+    Value<String?> dropStages = const Value.absent(),
   }) => SessionSetRow(
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -1582,6 +1722,10 @@ class SessionSetRow extends DataClass implements Insertable<SessionSetRow> {
     easyReps: easyReps ?? this.easyReps,
     mediumReps: mediumReps ?? this.mediumReps,
     hardReps: hardReps ?? this.hardReps,
+    isDropSet: isDropSet ?? this.isDropSet,
+    equipment: equipment.present ? equipment.value : this.equipment,
+    rodWeightKg: rodWeightKg.present ? rodWeightKg.value : this.rodWeightKg,
+    dropStages: dropStages.present ? dropStages.value : this.dropStages,
   );
   SessionSetRow copyWithCompanion(SessionSetsCompanion data) {
     return SessionSetRow(
@@ -1601,6 +1745,14 @@ class SessionSetRow extends DataClass implements Insertable<SessionSetRow> {
           ? data.mediumReps.value
           : this.mediumReps,
       hardReps: data.hardReps.present ? data.hardReps.value : this.hardReps,
+      isDropSet: data.isDropSet.present ? data.isDropSet.value : this.isDropSet,
+      equipment: data.equipment.present ? data.equipment.value : this.equipment,
+      rodWeightKg: data.rodWeightKg.present
+          ? data.rodWeightKg.value
+          : this.rodWeightKg,
+      dropStages: data.dropStages.present
+          ? data.dropStages.value
+          : this.dropStages,
     );
   }
 
@@ -1618,7 +1770,11 @@ class SessionSetRow extends DataClass implements Insertable<SessionSetRow> {
           ..write('reps: $reps, ')
           ..write('easyReps: $easyReps, ')
           ..write('mediumReps: $mediumReps, ')
-          ..write('hardReps: $hardReps')
+          ..write('hardReps: $hardReps, ')
+          ..write('isDropSet: $isDropSet, ')
+          ..write('equipment: $equipment, ')
+          ..write('rodWeightKg: $rodWeightKg, ')
+          ..write('dropStages: $dropStages')
           ..write(')'))
         .toString();
   }
@@ -1637,6 +1793,10 @@ class SessionSetRow extends DataClass implements Insertable<SessionSetRow> {
     easyReps,
     mediumReps,
     hardReps,
+    isDropSet,
+    equipment,
+    rodWeightKg,
+    dropStages,
   );
   @override
   bool operator ==(Object other) =>
@@ -1653,7 +1813,11 @@ class SessionSetRow extends DataClass implements Insertable<SessionSetRow> {
           other.reps == this.reps &&
           other.easyReps == this.easyReps &&
           other.mediumReps == this.mediumReps &&
-          other.hardReps == this.hardReps);
+          other.hardReps == this.hardReps &&
+          other.isDropSet == this.isDropSet &&
+          other.equipment == this.equipment &&
+          other.rodWeightKg == this.rodWeightKg &&
+          other.dropStages == this.dropStages);
 }
 
 class SessionSetsCompanion extends UpdateCompanion<SessionSetRow> {
@@ -1669,6 +1833,10 @@ class SessionSetsCompanion extends UpdateCompanion<SessionSetRow> {
   final Value<int> easyReps;
   final Value<int> mediumReps;
   final Value<int> hardReps;
+  final Value<bool> isDropSet;
+  final Value<String?> equipment;
+  final Value<double?> rodWeightKg;
+  final Value<String?> dropStages;
   final Value<int> rowid;
   const SessionSetsCompanion({
     this.createdAt = const Value.absent(),
@@ -1683,6 +1851,10 @@ class SessionSetsCompanion extends UpdateCompanion<SessionSetRow> {
     this.easyReps = const Value.absent(),
     this.mediumReps = const Value.absent(),
     this.hardReps = const Value.absent(),
+    this.isDropSet = const Value.absent(),
+    this.equipment = const Value.absent(),
+    this.rodWeightKg = const Value.absent(),
+    this.dropStages = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SessionSetsCompanion.insert({
@@ -1698,6 +1870,10 @@ class SessionSetsCompanion extends UpdateCompanion<SessionSetRow> {
     required int easyReps,
     required int mediumReps,
     required int hardReps,
+    this.isDropSet = const Value.absent(),
+    this.equipment = const Value.absent(),
+    this.rodWeightKg = const Value.absent(),
+    this.dropStages = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : createdAt = Value(createdAt),
        updatedAt = Value(updatedAt),
@@ -1723,6 +1899,10 @@ class SessionSetsCompanion extends UpdateCompanion<SessionSetRow> {
     Expression<int>? easyReps,
     Expression<int>? mediumReps,
     Expression<int>? hardReps,
+    Expression<bool>? isDropSet,
+    Expression<String>? equipment,
+    Expression<double>? rodWeightKg,
+    Expression<String>? dropStages,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1738,6 +1918,10 @@ class SessionSetsCompanion extends UpdateCompanion<SessionSetRow> {
       if (easyReps != null) 'easy_reps': easyReps,
       if (mediumReps != null) 'medium_reps': mediumReps,
       if (hardReps != null) 'hard_reps': hardReps,
+      if (isDropSet != null) 'is_drop_set': isDropSet,
+      if (equipment != null) 'equipment': equipment,
+      if (rodWeightKg != null) 'rod_weight_kg': rodWeightKg,
+      if (dropStages != null) 'drop_stages': dropStages,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1755,6 +1939,10 @@ class SessionSetsCompanion extends UpdateCompanion<SessionSetRow> {
     Value<int>? easyReps,
     Value<int>? mediumReps,
     Value<int>? hardReps,
+    Value<bool>? isDropSet,
+    Value<String?>? equipment,
+    Value<double?>? rodWeightKg,
+    Value<String?>? dropStages,
     Value<int>? rowid,
   }) {
     return SessionSetsCompanion(
@@ -1770,6 +1958,10 @@ class SessionSetsCompanion extends UpdateCompanion<SessionSetRow> {
       easyReps: easyReps ?? this.easyReps,
       mediumReps: mediumReps ?? this.mediumReps,
       hardReps: hardReps ?? this.hardReps,
+      isDropSet: isDropSet ?? this.isDropSet,
+      equipment: equipment ?? this.equipment,
+      rodWeightKg: rodWeightKg ?? this.rodWeightKg,
+      dropStages: dropStages ?? this.dropStages,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1813,6 +2005,18 @@ class SessionSetsCompanion extends UpdateCompanion<SessionSetRow> {
     if (hardReps.present) {
       map['hard_reps'] = Variable<int>(hardReps.value);
     }
+    if (isDropSet.present) {
+      map['is_drop_set'] = Variable<bool>(isDropSet.value);
+    }
+    if (equipment.present) {
+      map['equipment'] = Variable<String>(equipment.value);
+    }
+    if (rodWeightKg.present) {
+      map['rod_weight_kg'] = Variable<double>(rodWeightKg.value);
+    }
+    if (dropStages.present) {
+      map['drop_stages'] = Variable<String>(dropStages.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1834,6 +2038,10 @@ class SessionSetsCompanion extends UpdateCompanion<SessionSetRow> {
           ..write('easyReps: $easyReps, ')
           ..write('mediumReps: $mediumReps, ')
           ..write('hardReps: $hardReps, ')
+          ..write('isDropSet: $isDropSet, ')
+          ..write('equipment: $equipment, ')
+          ..write('rodWeightKg: $rodWeightKg, ')
+          ..write('dropStages: $dropStages, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1963,6 +2171,54 @@ class $DraftSetsTable extends DraftSets
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _isDropSetMeta = const VerificationMeta(
+    'isDropSet',
+  );
+  @override
+  late final GeneratedColumn<bool> isDropSet = GeneratedColumn<bool>(
+    'is_drop_set',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_drop_set" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _equipmentMeta = const VerificationMeta(
+    'equipment',
+  );
+  @override
+  late final GeneratedColumn<String> equipment = GeneratedColumn<String>(
+    'equipment',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _rodWeightKgMeta = const VerificationMeta(
+    'rodWeightKg',
+  );
+  @override
+  late final GeneratedColumn<double> rodWeightKg = GeneratedColumn<double>(
+    'rod_weight_kg',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _dropStagesMeta = const VerificationMeta(
+    'dropStages',
+  );
+  @override
+  late final GeneratedColumn<String> dropStages = GeneratedColumn<String>(
+    'drop_stages',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     createdAt,
@@ -1976,6 +2232,10 @@ class $DraftSetsTable extends DraftSets
     easyReps,
     mediumReps,
     hardReps,
+    isDropSet,
+    equipment,
+    rodWeightKg,
+    dropStages,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2078,6 +2338,33 @@ class $DraftSetsTable extends DraftSets
     } else if (isInserting) {
       context.missing(_hardRepsMeta);
     }
+    if (data.containsKey('is_drop_set')) {
+      context.handle(
+        _isDropSetMeta,
+        isDropSet.isAcceptableOrUnknown(data['is_drop_set']!, _isDropSetMeta),
+      );
+    }
+    if (data.containsKey('equipment')) {
+      context.handle(
+        _equipmentMeta,
+        equipment.isAcceptableOrUnknown(data['equipment']!, _equipmentMeta),
+      );
+    }
+    if (data.containsKey('rod_weight_kg')) {
+      context.handle(
+        _rodWeightKgMeta,
+        rodWeightKg.isAcceptableOrUnknown(
+          data['rod_weight_kg']!,
+          _rodWeightKgMeta,
+        ),
+      );
+    }
+    if (data.containsKey('drop_stages')) {
+      context.handle(
+        _dropStagesMeta,
+        dropStages.isAcceptableOrUnknown(data['drop_stages']!, _dropStagesMeta),
+      );
+    }
     return context;
   }
 
@@ -2131,6 +2418,22 @@ class $DraftSetsTable extends DraftSets
         DriftSqlType.int,
         data['${effectivePrefix}hard_reps'],
       )!,
+      isDropSet: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_drop_set'],
+      )!,
+      equipment: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}equipment'],
+      ),
+      rodWeightKg: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}rod_weight_kg'],
+      ),
+      dropStages: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}drop_stages'],
+      ),
     );
   }
 
@@ -2152,6 +2455,15 @@ class DraftSetRow extends DataClass implements Insertable<DraftSetRow> {
   final int easyReps;
   final int mediumReps;
   final int hardReps;
+
+  /// Added in schema v2. Older rows read as normal sets without equipment.
+  final bool isDropSet;
+  final String? equipment;
+  final double? rodWeightKg;
+
+  /// Added in schema v3: a drop set's drops as a JSON list of
+  /// `{weightKg, reps}`, kept inside this one set. Null for normal sets.
+  final String? dropStages;
   const DraftSetRow({
     required this.createdAt,
     required this.updatedAt,
@@ -2164,6 +2476,10 @@ class DraftSetRow extends DataClass implements Insertable<DraftSetRow> {
     required this.easyReps,
     required this.mediumReps,
     required this.hardReps,
+    required this.isDropSet,
+    this.equipment,
+    this.rodWeightKg,
+    this.dropStages,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2181,6 +2497,16 @@ class DraftSetRow extends DataClass implements Insertable<DraftSetRow> {
     map['easy_reps'] = Variable<int>(easyReps);
     map['medium_reps'] = Variable<int>(mediumReps);
     map['hard_reps'] = Variable<int>(hardReps);
+    map['is_drop_set'] = Variable<bool>(isDropSet);
+    if (!nullToAbsent || equipment != null) {
+      map['equipment'] = Variable<String>(equipment);
+    }
+    if (!nullToAbsent || rodWeightKg != null) {
+      map['rod_weight_kg'] = Variable<double>(rodWeightKg);
+    }
+    if (!nullToAbsent || dropStages != null) {
+      map['drop_stages'] = Variable<String>(dropStages);
+    }
     return map;
   }
 
@@ -2199,6 +2525,16 @@ class DraftSetRow extends DataClass implements Insertable<DraftSetRow> {
       easyReps: Value(easyReps),
       mediumReps: Value(mediumReps),
       hardReps: Value(hardReps),
+      isDropSet: Value(isDropSet),
+      equipment: equipment == null && nullToAbsent
+          ? const Value.absent()
+          : Value(equipment),
+      rodWeightKg: rodWeightKg == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rodWeightKg),
+      dropStages: dropStages == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dropStages),
     );
   }
 
@@ -2219,6 +2555,10 @@ class DraftSetRow extends DataClass implements Insertable<DraftSetRow> {
       easyReps: serializer.fromJson<int>(json['easyReps']),
       mediumReps: serializer.fromJson<int>(json['mediumReps']),
       hardReps: serializer.fromJson<int>(json['hardReps']),
+      isDropSet: serializer.fromJson<bool>(json['isDropSet']),
+      equipment: serializer.fromJson<String?>(json['equipment']),
+      rodWeightKg: serializer.fromJson<double?>(json['rodWeightKg']),
+      dropStages: serializer.fromJson<String?>(json['dropStages']),
     );
   }
   @override
@@ -2236,6 +2576,10 @@ class DraftSetRow extends DataClass implements Insertable<DraftSetRow> {
       'easyReps': serializer.toJson<int>(easyReps),
       'mediumReps': serializer.toJson<int>(mediumReps),
       'hardReps': serializer.toJson<int>(hardReps),
+      'isDropSet': serializer.toJson<bool>(isDropSet),
+      'equipment': serializer.toJson<String?>(equipment),
+      'rodWeightKg': serializer.toJson<double?>(rodWeightKg),
+      'dropStages': serializer.toJson<String?>(dropStages),
     };
   }
 
@@ -2251,6 +2595,10 @@ class DraftSetRow extends DataClass implements Insertable<DraftSetRow> {
     int? easyReps,
     int? mediumReps,
     int? hardReps,
+    bool? isDropSet,
+    Value<String?> equipment = const Value.absent(),
+    Value<double?> rodWeightKg = const Value.absent(),
+    Value<String?> dropStages = const Value.absent(),
   }) => DraftSetRow(
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -2263,6 +2611,10 @@ class DraftSetRow extends DataClass implements Insertable<DraftSetRow> {
     easyReps: easyReps ?? this.easyReps,
     mediumReps: mediumReps ?? this.mediumReps,
     hardReps: hardReps ?? this.hardReps,
+    isDropSet: isDropSet ?? this.isDropSet,
+    equipment: equipment.present ? equipment.value : this.equipment,
+    rodWeightKg: rodWeightKg.present ? rodWeightKg.value : this.rodWeightKg,
+    dropStages: dropStages.present ? dropStages.value : this.dropStages,
   );
   DraftSetRow copyWithCompanion(DraftSetsCompanion data) {
     return DraftSetRow(
@@ -2281,6 +2633,14 @@ class DraftSetRow extends DataClass implements Insertable<DraftSetRow> {
           ? data.mediumReps.value
           : this.mediumReps,
       hardReps: data.hardReps.present ? data.hardReps.value : this.hardReps,
+      isDropSet: data.isDropSet.present ? data.isDropSet.value : this.isDropSet,
+      equipment: data.equipment.present ? data.equipment.value : this.equipment,
+      rodWeightKg: data.rodWeightKg.present
+          ? data.rodWeightKg.value
+          : this.rodWeightKg,
+      dropStages: data.dropStages.present
+          ? data.dropStages.value
+          : this.dropStages,
     );
   }
 
@@ -2297,7 +2657,11 @@ class DraftSetRow extends DataClass implements Insertable<DraftSetRow> {
           ..write('reps: $reps, ')
           ..write('easyReps: $easyReps, ')
           ..write('mediumReps: $mediumReps, ')
-          ..write('hardReps: $hardReps')
+          ..write('hardReps: $hardReps, ')
+          ..write('isDropSet: $isDropSet, ')
+          ..write('equipment: $equipment, ')
+          ..write('rodWeightKg: $rodWeightKg, ')
+          ..write('dropStages: $dropStages')
           ..write(')'))
         .toString();
   }
@@ -2315,6 +2679,10 @@ class DraftSetRow extends DataClass implements Insertable<DraftSetRow> {
     easyReps,
     mediumReps,
     hardReps,
+    isDropSet,
+    equipment,
+    rodWeightKg,
+    dropStages,
   );
   @override
   bool operator ==(Object other) =>
@@ -2330,7 +2698,11 @@ class DraftSetRow extends DataClass implements Insertable<DraftSetRow> {
           other.reps == this.reps &&
           other.easyReps == this.easyReps &&
           other.mediumReps == this.mediumReps &&
-          other.hardReps == this.hardReps);
+          other.hardReps == this.hardReps &&
+          other.isDropSet == this.isDropSet &&
+          other.equipment == this.equipment &&
+          other.rodWeightKg == this.rodWeightKg &&
+          other.dropStages == this.dropStages);
 }
 
 class DraftSetsCompanion extends UpdateCompanion<DraftSetRow> {
@@ -2345,6 +2717,10 @@ class DraftSetsCompanion extends UpdateCompanion<DraftSetRow> {
   final Value<int> easyReps;
   final Value<int> mediumReps;
   final Value<int> hardReps;
+  final Value<bool> isDropSet;
+  final Value<String?> equipment;
+  final Value<double?> rodWeightKg;
+  final Value<String?> dropStages;
   final Value<int> rowid;
   const DraftSetsCompanion({
     this.createdAt = const Value.absent(),
@@ -2358,6 +2734,10 @@ class DraftSetsCompanion extends UpdateCompanion<DraftSetRow> {
     this.easyReps = const Value.absent(),
     this.mediumReps = const Value.absent(),
     this.hardReps = const Value.absent(),
+    this.isDropSet = const Value.absent(),
+    this.equipment = const Value.absent(),
+    this.rodWeightKg = const Value.absent(),
+    this.dropStages = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DraftSetsCompanion.insert({
@@ -2372,6 +2752,10 @@ class DraftSetsCompanion extends UpdateCompanion<DraftSetRow> {
     required int easyReps,
     required int mediumReps,
     required int hardReps,
+    this.isDropSet = const Value.absent(),
+    this.equipment = const Value.absent(),
+    this.rodWeightKg = const Value.absent(),
+    this.dropStages = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : createdAt = Value(createdAt),
        updatedAt = Value(updatedAt),
@@ -2395,6 +2779,10 @@ class DraftSetsCompanion extends UpdateCompanion<DraftSetRow> {
     Expression<int>? easyReps,
     Expression<int>? mediumReps,
     Expression<int>? hardReps,
+    Expression<bool>? isDropSet,
+    Expression<String>? equipment,
+    Expression<double>? rodWeightKg,
+    Expression<String>? dropStages,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2409,6 +2797,10 @@ class DraftSetsCompanion extends UpdateCompanion<DraftSetRow> {
       if (easyReps != null) 'easy_reps': easyReps,
       if (mediumReps != null) 'medium_reps': mediumReps,
       if (hardReps != null) 'hard_reps': hardReps,
+      if (isDropSet != null) 'is_drop_set': isDropSet,
+      if (equipment != null) 'equipment': equipment,
+      if (rodWeightKg != null) 'rod_weight_kg': rodWeightKg,
+      if (dropStages != null) 'drop_stages': dropStages,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2425,6 +2817,10 @@ class DraftSetsCompanion extends UpdateCompanion<DraftSetRow> {
     Value<int>? easyReps,
     Value<int>? mediumReps,
     Value<int>? hardReps,
+    Value<bool>? isDropSet,
+    Value<String?>? equipment,
+    Value<double?>? rodWeightKg,
+    Value<String?>? dropStages,
     Value<int>? rowid,
   }) {
     return DraftSetsCompanion(
@@ -2439,6 +2835,10 @@ class DraftSetsCompanion extends UpdateCompanion<DraftSetRow> {
       easyReps: easyReps ?? this.easyReps,
       mediumReps: mediumReps ?? this.mediumReps,
       hardReps: hardReps ?? this.hardReps,
+      isDropSet: isDropSet ?? this.isDropSet,
+      equipment: equipment ?? this.equipment,
+      rodWeightKg: rodWeightKg ?? this.rodWeightKg,
+      dropStages: dropStages ?? this.dropStages,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2479,6 +2879,18 @@ class DraftSetsCompanion extends UpdateCompanion<DraftSetRow> {
     if (hardReps.present) {
       map['hard_reps'] = Variable<int>(hardReps.value);
     }
+    if (isDropSet.present) {
+      map['is_drop_set'] = Variable<bool>(isDropSet.value);
+    }
+    if (equipment.present) {
+      map['equipment'] = Variable<String>(equipment.value);
+    }
+    if (rodWeightKg.present) {
+      map['rod_weight_kg'] = Variable<double>(rodWeightKg.value);
+    }
+    if (dropStages.present) {
+      map['drop_stages'] = Variable<String>(dropStages.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2499,6 +2911,10 @@ class DraftSetsCompanion extends UpdateCompanion<DraftSetRow> {
           ..write('easyReps: $easyReps, ')
           ..write('mediumReps: $mediumReps, ')
           ..write('hardReps: $hardReps, ')
+          ..write('isDropSet: $isDropSet, ')
+          ..write('equipment: $equipment, ')
+          ..write('rodWeightKg: $rodWeightKg, ')
+          ..write('dropStages: $dropStages, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6556,6 +6972,10 @@ typedef $$SessionSetsTableCreateCompanionBuilder =
       required int easyReps,
       required int mediumReps,
       required int hardReps,
+      Value<bool> isDropSet,
+      Value<String?> equipment,
+      Value<double?> rodWeightKg,
+      Value<String?> dropStages,
       Value<int> rowid,
     });
 typedef $$SessionSetsTableUpdateCompanionBuilder =
@@ -6572,6 +6992,10 @@ typedef $$SessionSetsTableUpdateCompanionBuilder =
       Value<int> easyReps,
       Value<int> mediumReps,
       Value<int> hardReps,
+      Value<bool> isDropSet,
+      Value<String?> equipment,
+      Value<double?> rodWeightKg,
+      Value<String?> dropStages,
       Value<int> rowid,
     });
 
@@ -6659,6 +7083,26 @@ class $$SessionSetsTableFilterComposer
 
   ColumnFilters<int> get hardReps => $composableBuilder(
     column: $table.hardReps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDropSet => $composableBuilder(
+    column: $table.isDropSet,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get equipment => $composableBuilder(
+    column: $table.equipment,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get rodWeightKg => $composableBuilder(
+    column: $table.rodWeightKg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dropStages => $composableBuilder(
+    column: $table.dropStages,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6750,6 +7194,26 @@ class $$SessionSetsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isDropSet => $composableBuilder(
+    column: $table.isDropSet,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get equipment => $composableBuilder(
+    column: $table.equipment,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get rodWeightKg => $composableBuilder(
+    column: $table.rodWeightKg,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dropStages => $composableBuilder(
+    column: $table.dropStages,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$WorkoutSessionsTableOrderingComposer get sessionId {
     final $$WorkoutSessionsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -6820,6 +7284,22 @@ class $$SessionSetsTableAnnotationComposer
   GeneratedColumn<int> get hardReps =>
       $composableBuilder(column: $table.hardReps, builder: (column) => column);
 
+  GeneratedColumn<bool> get isDropSet =>
+      $composableBuilder(column: $table.isDropSet, builder: (column) => column);
+
+  GeneratedColumn<String> get equipment =>
+      $composableBuilder(column: $table.equipment, builder: (column) => column);
+
+  GeneratedColumn<double> get rodWeightKg => $composableBuilder(
+    column: $table.rodWeightKg,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get dropStages => $composableBuilder(
+    column: $table.dropStages,
+    builder: (column) => column,
+  );
+
   $$WorkoutSessionsTableAnnotationComposer get sessionId {
     final $$WorkoutSessionsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -6884,6 +7364,10 @@ class $$SessionSetsTableTableManager
                 Value<int> easyReps = const Value.absent(),
                 Value<int> mediumReps = const Value.absent(),
                 Value<int> hardReps = const Value.absent(),
+                Value<bool> isDropSet = const Value.absent(),
+                Value<String?> equipment = const Value.absent(),
+                Value<double?> rodWeightKg = const Value.absent(),
+                Value<String?> dropStages = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionSetsCompanion(
                 createdAt: createdAt,
@@ -6898,6 +7382,10 @@ class $$SessionSetsTableTableManager
                 easyReps: easyReps,
                 mediumReps: mediumReps,
                 hardReps: hardReps,
+                isDropSet: isDropSet,
+                equipment: equipment,
+                rodWeightKg: rodWeightKg,
+                dropStages: dropStages,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -6914,6 +7402,10 @@ class $$SessionSetsTableTableManager
                 required int easyReps,
                 required int mediumReps,
                 required int hardReps,
+                Value<bool> isDropSet = const Value.absent(),
+                Value<String?> equipment = const Value.absent(),
+                Value<double?> rodWeightKg = const Value.absent(),
+                Value<String?> dropStages = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SessionSetsCompanion.insert(
                 createdAt: createdAt,
@@ -6928,6 +7420,10 @@ class $$SessionSetsTableTableManager
                 easyReps: easyReps,
                 mediumReps: mediumReps,
                 hardReps: hardReps,
+                isDropSet: isDropSet,
+                equipment: equipment,
+                rodWeightKg: rodWeightKg,
+                dropStages: dropStages,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -7007,6 +7503,10 @@ typedef $$DraftSetsTableCreateCompanionBuilder = DraftSetsCompanion Function({
   required int easyReps,
   required int mediumReps,
   required int hardReps,
+  Value<bool> isDropSet,
+  Value<String?> equipment,
+  Value<double?> rodWeightKg,
+  Value<String?> dropStages,
   Value<int> rowid,
 });
 typedef $$DraftSetsTableUpdateCompanionBuilder = DraftSetsCompanion Function({
@@ -7021,6 +7521,10 @@ typedef $$DraftSetsTableUpdateCompanionBuilder = DraftSetsCompanion Function({
   Value<int> easyReps,
   Value<int> mediumReps,
   Value<int> hardReps,
+  Value<bool> isDropSet,
+  Value<String?> equipment,
+  Value<double?> rodWeightKg,
+  Value<String?> dropStages,
   Value<int> rowid,
 });
 
@@ -7085,6 +7589,26 @@ class $$DraftSetsTableFilterComposer
 
   ColumnFilters<int> get hardReps => $composableBuilder(
     column: $table.hardReps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDropSet => $composableBuilder(
+    column: $table.isDropSet,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get equipment => $composableBuilder(
+    column: $table.equipment,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get rodWeightKg => $composableBuilder(
+    column: $table.rodWeightKg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dropStages => $composableBuilder(
+    column: $table.dropStages,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -7152,6 +7676,26 @@ class $$DraftSetsTableOrderingComposer
     column: $table.hardReps,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get isDropSet => $composableBuilder(
+    column: $table.isDropSet,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get equipment => $composableBuilder(
+    column: $table.equipment,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get rodWeightKg => $composableBuilder(
+    column: $table.rodWeightKg,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dropStages => $composableBuilder(
+    column: $table.dropStages,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$DraftSetsTableAnnotationComposer
@@ -7199,6 +7743,22 @@ class $$DraftSetsTableAnnotationComposer
 
   GeneratedColumn<int> get hardReps =>
       $composableBuilder(column: $table.hardReps, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDropSet =>
+      $composableBuilder(column: $table.isDropSet, builder: (column) => column);
+
+  GeneratedColumn<String> get equipment =>
+      $composableBuilder(column: $table.equipment, builder: (column) => column);
+
+  GeneratedColumn<double> get rodWeightKg => $composableBuilder(
+    column: $table.rodWeightKg,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get dropStages => $composableBuilder(
+    column: $table.dropStages,
+    builder: (column) => column,
+  );
 }
 
 class $$DraftSetsTableTableManager
@@ -7243,6 +7803,10 @@ class $$DraftSetsTableTableManager
                 Value<int> easyReps = const Value.absent(),
                 Value<int> mediumReps = const Value.absent(),
                 Value<int> hardReps = const Value.absent(),
+                Value<bool> isDropSet = const Value.absent(),
+                Value<String?> equipment = const Value.absent(),
+                Value<double?> rodWeightKg = const Value.absent(),
+                Value<String?> dropStages = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DraftSetsCompanion(
                 createdAt: createdAt,
@@ -7256,6 +7820,10 @@ class $$DraftSetsTableTableManager
                 easyReps: easyReps,
                 mediumReps: mediumReps,
                 hardReps: hardReps,
+                isDropSet: isDropSet,
+                equipment: equipment,
+                rodWeightKg: rodWeightKg,
+                dropStages: dropStages,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -7271,6 +7839,10 @@ class $$DraftSetsTableTableManager
                 required int easyReps,
                 required int mediumReps,
                 required int hardReps,
+                Value<bool> isDropSet = const Value.absent(),
+                Value<String?> equipment = const Value.absent(),
+                Value<double?> rodWeightKg = const Value.absent(),
+                Value<String?> dropStages = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DraftSetsCompanion.insert(
                 createdAt: createdAt,
@@ -7284,6 +7856,10 @@ class $$DraftSetsTableTableManager
                 easyReps: easyReps,
                 mediumReps: mediumReps,
                 hardReps: hardReps,
+                isDropSet: isDropSet,
+                equipment: equipment,
+                rodWeightKg: rodWeightKg,
+                dropStages: dropStages,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

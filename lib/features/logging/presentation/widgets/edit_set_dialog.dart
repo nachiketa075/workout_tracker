@@ -6,6 +6,9 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/premium_button.dart';
 import '../../domain/models/workout_set.dart';
 import 'rep_effort_breakdown_input.dart';
+import '../../domain/models/drop_stage.dart';
+import '../../domain/models/exercise_equipment.dart';
+import 'set_details.dart';
 
 /// Modal bottom sheet allowing editing of a logged set's weight, total reps,
 /// and per-rep Easy/Medium/Hard effort breakdown.
@@ -29,12 +32,28 @@ class _EditSetBottomSheetState extends State<EditSetBottomSheet> {
   late final TextEditingController _easyController;
   late final TextEditingController _mediumController;
   late final TextEditingController _hardController;
+  late final TextEditingController _rodController;
+  late bool _isDropSet;
+  final DropStagesController _drops = DropStagesController();
   String? _validationError;
+
+  bool get _isBarbell =>
+      widget.workoutSet.equipment == ExerciseEquipment.barbell;
 
   @override
   void initState() {
     super.initState();
-    final weight = widget.workoutSet.weightKg;
+    _isDropSet = widget.workoutSet.isDropSet;
+    final rod = widget.workoutSet.rodWeightKg;
+    _rodController = TextEditingController(
+      text: rod == null ? '' : formatKg(rod),
+    );
+    // A drop set's drops are edited together with its main stage.
+    _drops.setFrom(widget.workoutSet.drops, barKg: _isBarbell ? rod : null);
+    // Barbell sets edit the plates; the total is rod + plates.
+    final weight = _isBarbell
+        ? widget.workoutSet.plateWeightKg ?? widget.workoutSet.weightKg
+        : widget.workoutSet.weightKg;
     _weightController = TextEditingController(
       text: weight % 1 == 0 ? weight.toInt().toString() : weight.toString(),
     );
@@ -59,6 +78,8 @@ class _EditSetBottomSheetState extends State<EditSetBottomSheet> {
     _easyController.dispose();
     _mediumController.dispose();
     _hardController.dispose();
+    _rodController.dispose();
+    _drops.dispose();
     super.dispose();
   }
 
@@ -83,6 +104,17 @@ class _EditSetBottomSheetState extends State<EditSetBottomSheet> {
       return;
     }
 
+    double? rod;
+    if (_isBarbell) {
+      rod = parseKg(_rodController.text);
+      if (rod == null || rod < 0) {
+        setState(() {
+          _validationError = 'Enter the rod weight (0 kg or more).';
+        });
+        return;
+      }
+    }
+
     final error = WorkoutSet.validateEffortBreakdown(
       totalReps: reps,
       easyReps: easy,
@@ -96,12 +128,27 @@ class _EditSetBottomSheetState extends State<EditSetBottomSheet> {
       return;
     }
 
+    var drops = const <DropStage>[];
+    if (_isDropSet) {
+      final (parsed, dropError) = _drops.read(barKg: rod);
+      if (dropError != null) {
+        setState(() {
+          _validationError = dropError;
+        });
+        return;
+      }
+      drops = parsed;
+    }
+
     final updated = widget.workoutSet.copyWith(
-      weightKg: weight,
+      weightKg: rod == null ? weight : rod + weight,
       reps: reps,
       easyReps: easy,
       mediumReps: medium,
       hardReps: hard,
+      isDropSet: _isDropSet,
+      drops: drops,
+      rodWeightKg: rod,
     );
 
     Navigator.of(context).pop(updated);
@@ -165,15 +212,42 @@ class _EditSetBottomSheetState extends State<EditSetBottomSheet> {
                 ),
               ],
             ),
+            const SizedBox(height: AppTokens.spaceSm),
+            SetTypeSelector(
+              isDropSet: _isDropSet,
+              onChanged: (isDrop) => setState(() {
+                _isDropSet = isDrop;
+                _validationError = null;
+                if (isDrop && _drops.length == 0) _drops.add();
+              }),
+            ),
             const SizedBox(height: AppTokens.spaceLg),
+            if (_isBarbell) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: KgField(
+                      label: 'Rod Weight (kg)',
+                      controller: _rodController,
+                      fieldKey: const ValueKey('edit_rod_weight_input'),
+                      onChanged: (_) => _onFieldChanged(),
+                    ),
+                  ),
+                  const SizedBox(width: AppTokens.spaceMd),
+                  const Expanded(child: SizedBox()),
+                ],
+              ),
+              const SizedBox(height: AppTokens.spaceMd),
+            ],
             Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Weight (kg)',
+                        weightFieldLabel(widget.workoutSet.equipment),
                         style: AppTypography.labelSmall.copyWith(
                           color: AppColors.textSecondary,
                           fontWeight: FontWeight.w600,
@@ -231,6 +305,13 @@ class _EditSetBottomSheetState extends State<EditSetBottomSheet> {
                 ),
               ],
             ),
+            if (_isBarbell) ...[
+              const SizedBox(height: AppTokens.spaceSm),
+              BarbellTotalLine(
+                rodKg: parseKg(_rodController.text),
+                plateKg: parseKg(_weightController.text, emptyValue: 0),
+              ),
+            ],
             const SizedBox(height: AppTokens.spaceMd + 2),
             RepEffortBreakdownInput(
               easyController: _easyController,
@@ -243,6 +324,26 @@ class _EditSetBottomSheetState extends State<EditSetBottomSheet> {
               mediumFieldKey: const ValueKey('edit_medium_reps_input'),
               hardFieldKey: const ValueKey('edit_hard_reps_input'),
             ),
+            if (_isDropSet) ...[
+              const SizedBox(height: AppTokens.spaceLg),
+              Text(
+                'DROPS',
+                style: AppTypography.sectionLabel.copyWith(
+                  color: AppColors.warning,
+                ),
+              ),
+              const SizedBox(height: AppTokens.spaceSm),
+              DropStagesEditor(
+                controller: _drops,
+                keyPrefix: 'edit_',
+                weightSuffix: _isBarbell
+                    ? 'plates kg'
+                    : widget.workoutSet.equipment == ExerciseEquipment.dumbbell
+                        ? 'kg / hand'
+                        : 'kg',
+                onChanged: _onFieldChanged,
+              ),
+            ],
             const SizedBox(height: AppTokens.spaceXl),
             PremiumButton(
               label: 'Save Changes',

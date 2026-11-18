@@ -1,9 +1,11 @@
 import 'package:drift/drift.dart';
 
 import '../../../features/achievements/domain/models/achievement.dart';
+import '../../../features/logging/domain/models/exercise_equipment.dart';
 import '../../../features/logging/domain/models/workout_set.dart';
 import '../../../features/workouts/domain/models/workout_session.dart';
 import '../app_database.dart';
+import 'drop_stages_codec.dart';
 import '../tables.dart';
 
 part 'sessions_dao.g.dart';
@@ -40,6 +42,10 @@ class SessionsDao extends DatabaseAccessor<AppDatabase>
             easyReps: row.easyReps,
             mediumReps: row.mediumReps,
             hardReps: row.hardReps,
+            isDropSet: row.isDropSet,
+            equipment: ExerciseEquipment.tryParse(row.equipment),
+            rodWeightKg: row.rodWeightKg,
+            drops: decodeDropStages(row.dropStages),
           ));
     }
     final exercisesBySession = <String, List<SessionExerciseRow>>{};
@@ -153,6 +159,10 @@ class SessionsDao extends DatabaseAccessor<AppDatabase>
               easyReps: set.easyReps,
               mediumReps: set.mediumReps,
               hardReps: set.hardReps,
+              isDropSet: Value(set.isDropSet),
+              equipment: Value(set.equipment?.name),
+              rodWeightKg: Value(set.rodWeightKg),
+              dropStages: Value(encodeDropStages(set.drops)),
               createdAt: oldSet?.createdAt ?? now,
               updatedAt: now,
               deletedAt: const Value(null),
@@ -243,5 +253,9 @@ class SessionsDao extends DatabaseAccessor<AppDatabase>
       row.reps == set.reps &&
       row.easyReps == set.easyReps &&
       row.mediumReps == set.mediumReps &&
-      row.hardReps == set.hardReps;
+      row.hardReps == set.hardReps &&
+      row.isDropSet == set.isDropSet &&
+      row.equipment == set.equipment?.name &&
+      row.rodWeightKg == set.rodWeightKg &&
+      row.dropStages == encodeDropStages(set.drops);
 }

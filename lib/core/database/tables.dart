@@ -51,6 +51,15 @@ class SessionSets extends Table with SyncColumns {
   IntColumn get mediumReps => integer()();
   IntColumn get hardReps => integer()();
 
+  /// Added in schema v2. Older rows read as normal sets without equipment.
+  BoolColumn get isDropSet => boolean().withDefault(const Constant(false))();
+  TextColumn get equipment => text().nullable()();
+  RealColumn get rodWeightKg => real().nullable()();
+
+  /// Added in schema v3: a drop set's drops as a JSON list of
+  /// `{weightKg, reps}`, kept inside this one set. Null for normal sets.
+  TextColumn get dropStages => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {sessionId, exerciseName, setId};
 }
@@ -67,6 +76,15 @@ class DraftSets extends Table with SyncColumns {
   IntColumn get easyReps => integer()();
   IntColumn get mediumReps => integer()();
   IntColumn get hardReps => integer()();
+
+  /// Added in schema v2. Older rows read as normal sets without equipment.
+  BoolColumn get isDropSet => boolean().withDefault(const Constant(false))();
+  TextColumn get equipment => text().nullable()();
+  RealColumn get rodWeightKg => real().nullable()();
+
+  /// Added in schema v3: a drop set's drops as a JSON list of
+  /// `{weightKg, reps}`, kept inside this one set. Null for normal sets.
+  TextColumn get dropStages => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {exerciseName, setId};

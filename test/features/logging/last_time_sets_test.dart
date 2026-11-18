@@ -107,6 +107,7 @@ void main() {
         '2');
 
     // The filled set is valid and can be added straight away.
+    await tester.ensureVisible(find.text('Add Set'));
     await tester.tap(find.text('Add Set'));
     await tester.pump();
     final logged = InMemoryLogRepository.instance.getSetsForExercise('Deadlift');

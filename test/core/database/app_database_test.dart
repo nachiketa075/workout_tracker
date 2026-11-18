@@ -10,7 +10,7 @@ import 'package:workout_tracker/features/logging/domain/models/workout_set.dart'
 import 'package:workout_tracker/features/workouts/data/workout_schedule.dart';
 import 'package:workout_tracker/features/workouts/domain/models/workout_session.dart';
 
-import 'generated/schema.dart';
+import 'generated/app_database/generated/schema.dart';
 
 void main() {
   late Directory dir;
@@ -61,7 +61,8 @@ void main() {
       );
 
   group('First launch', () {
-    test('creates every table, schema v1 and the weekly plan', () async {
+    test('creates every table, the current schema and the weekly plan',
+        () async {
       final storage = await open();
       final db = storage.db;
 
@@ -88,7 +89,8 @@ void main() {
       );
       final version =
           await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.read<int>('user_version'), 1);
+      expect(version.read<int>('user_version'),
+          AppDatabase.currentSchemaVersion);
 
       expect(await db.select(db.planDays).get(), hasLength(7));
       final planExercises = WorkoutSchedule.weeklySchedule
@@ -101,10 +103,11 @@ void main() {
       await storage.close();
     });
 
-    test('the schema matches the committed v1 schema snapshot', () async {
+    test('the schema matches the committed schema snapshot', () async {
+      const version = AppDatabase.currentSchemaVersion;
       final verifier = SchemaVerifier(GeneratedHelper());
-      final db = AppDatabase((await verifier.startAt(1)).executor);
-      await verifier.migrateAndValidate(db, 1);
+      final db = AppDatabase((await verifier.startAt(version)).executor);
+      await verifier.migrateAndValidate(db, version);
       await db.close();
     });
 
@@ -241,7 +244,8 @@ void main() {
       // Pretend a newer app version upgraded the file.
       final newer = AppDatabase(NativeDatabase(
         file,
-        setup: (raw) => raw.execute('PRAGMA user_version = 2'),
+        setup: (raw) => raw.execute(
+            'PRAGMA user_version = ${AppDatabase.currentSchemaVersion + 1}'),
       ));
       await expectLater(
         newer.customSelect('SELECT 1').get(),
@@ -252,7 +256,8 @@ void main() {
       // Nothing was changed or deleted.
       final check = AppDatabase(NativeDatabase(
         file,
-        setup: (raw) => raw.execute('PRAGMA user_version = 1'),
+        setup: (raw) => raw.execute(
+            'PRAGMA user_version = ${AppDatabase.currentSchemaVersion}'),
       ));
       expect(await check.sessionsDao.countActiveSessions(), 1);
       await check.close();

@@ -1,7 +1,9 @@
 import 'package:drift/drift.dart';
 
+import '../../../features/logging/domain/models/exercise_equipment.dart';
 import '../../../features/logging/domain/models/workout_set.dart';
 import '../app_database.dart';
+import 'drop_stages_codec.dart';
 import '../tables.dart';
 
 part 'draft_sets_dao.g.dart';
@@ -27,6 +29,10 @@ class DraftSetsDao extends DatabaseAccessor<AppDatabase>
             easyReps: row.easyReps,
             mediumReps: row.mediumReps,
             hardReps: row.hardReps,
+            isDropSet: row.isDropSet,
+            equipment: ExerciseEquipment.tryParse(row.equipment),
+            rodWeightKg: row.rodWeightKg,
+            drops: decodeDropStages(row.dropStages),
           ));
     }
     return result;
@@ -53,7 +59,11 @@ class DraftSetsDao extends DatabaseAccessor<AppDatabase>
             old.reps == set.reps &&
             old.easyReps == set.easyReps &&
             old.mediumReps == set.mediumReps &&
-            old.hardReps == set.hardReps;
+            old.hardReps == set.hardReps &&
+            old.isDropSet == set.isDropSet &&
+            old.equipment == set.equipment?.name &&
+            old.rodWeightKg == set.rodWeightKg &&
+            old.dropStages == encodeDropStages(set.drops);
         if (unchanged) continue;
         await into(draftSets).insertOnConflictUpdate(
           DraftSetsCompanion.insert(
@@ -65,6 +75,10 @@ class DraftSetsDao extends DatabaseAccessor<AppDatabase>
             easyReps: set.easyReps,
             mediumReps: set.mediumReps,
             hardReps: set.hardReps,
+            isDropSet: Value(set.isDropSet),
+            equipment: Value(set.equipment?.name),
+            rodWeightKg: Value(set.rodWeightKg),
+              dropStages: Value(encodeDropStages(set.drops)),
             createdAt: old?.createdAt ?? now,
             updatedAt: now,
             deletedAt: const Value(null),

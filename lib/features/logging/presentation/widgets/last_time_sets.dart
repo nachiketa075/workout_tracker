@@ -55,7 +55,8 @@ class LastTimeSets extends StatelessWidget {
             for (var i = 0; i < sets.length; i++)
               _SetChip(
                 key: ValueKey('last-time-set-$i'),
-                label: 'S${i + 1}  ${_kg(sets[i].weightKg)}×${sets[i].reps}',
+                label: 'S${i + 1}  ${_kg(sets[i].weightKg)}×${sets[i].reps}'
+                    '${sets[i].drops.isEmpty ? (sets[i].isDropSet ? '  drop' : '') : '  +${sets[i].drops.length} drop${sets[i].drops.length == 1 ? '' : 's'}'}',
                 isNext: i == nextIndex,
                 onTap: () => onPick(sets[i]),
               ),

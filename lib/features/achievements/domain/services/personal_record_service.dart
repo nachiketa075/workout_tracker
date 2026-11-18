@@ -106,7 +106,7 @@ class PersonalRecordService {
             type: AchievementType.weightPR,
             weightKg: currentBestWeightSet.weightKg,
             reps: currentBestWeightSet.reps,
-            volume: currentBestWeightSet.volume,
+            volume: currentBestWeightSet.mainVolume,
             date: sessionDateOnly,
             previousBest: _formatSetBest(prevBestWeightSet),
             sourceSessionId: completedSession.id,
@@ -172,7 +172,7 @@ class PersonalRecordService {
             type: AchievementType.repPR,
             weightKg: repPrWinner.weightKg,
             reps: repPrWinner.reps,
-            volume: repPrWinner.volume,
+            volume: repPrWinner.mainVolume,
             date: sessionDateOnly,
             previousBest: _formatSetBest(repPrPrevBest),
             sourceSessionId: completedSession.id,
@@ -189,7 +189,7 @@ class PersonalRecordService {
           currentBestVolumeSet == repPrWinner;
 
       if (!alreadyRecognizedSet &&
-          currentBestVolumeSet.volume > prevBestVolumeSet.volume) {
+          currentBestVolumeSet.mainVolume > prevBestVolumeSet.mainVolume) {
         results.add(
           Achievement(
             id: _buildId(
@@ -203,7 +203,7 @@ class PersonalRecordService {
             type: AchievementType.volumePR,
             weightKg: currentBestVolumeSet.weightKg,
             reps: currentBestVolumeSet.reps,
-            volume: currentBestVolumeSet.volume,
+            volume: currentBestVolumeSet.mainVolume,
             date: sessionDateOnly,
             previousBest: _formatVolumeBest(prevBestVolumeSet),
             sourceSessionId: completedSession.id,
@@ -229,9 +229,9 @@ class PersonalRecordService {
       '${Achievement.formatWeight(set.weightKg)} kg × ${set.reps}';
 
   static String _formatVolumeBest(WorkoutSet set) {
-    final vol = set.volume == set.volume.roundToDouble()
-        ? set.volume.toInt().toString()
-        : set.volume.toStringAsFixed(1);
+    final vol = set.mainVolume == set.mainVolume.roundToDouble()
+        ? set.mainVolume.toInt().toString()
+        : set.mainVolume.toStringAsFixed(1);
     return '${_formatSetBest(set)} ($vol kg vol)';
   }
 
@@ -253,8 +253,8 @@ class PersonalRecordService {
 
   static WorkoutSet _maxVolumeSet(List<WorkoutSet> sets) {
     return sets.reduce((best, item) {
-      if (item.volume > best.volume) return item;
-      if (item.volume == best.volume && item.weightKg > best.weightKg) {
+      if (item.mainVolume > best.mainVolume) return item;
+      if (item.mainVolume == best.mainVolume && item.weightKg > best.weightKg) {
         return item;
       }
       return best;

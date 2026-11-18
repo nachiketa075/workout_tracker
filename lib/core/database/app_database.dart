@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import 'app_database.steps.dart';
 import 'daos/bodyweight_dao.dart';
 import 'daos/draft_sets_dao.dart';
 import 'daos/meta_dao.dart';
@@ -54,16 +55,34 @@ class AppDatabase extends _$AppDatabase {
   /// File name (without extension) of the on-device database.
   static const String fileName = 'workout_tracker';
 
-  /// Bump when the schema changes and add a step to [_upgradeSteps].
-  static const int currentSchemaVersion = 1;
+  /// Bump when the schema changes, run `dart run drift_dev make-migrations`
+  /// and add the new step to [_upgrade].
+  static const int currentSchemaVersion = 3;
 
   @override
   int get schemaVersion => currentSchemaVersion;
 
-  /// Schema upgrade steps: key `n` upgrades a database from version `n` to
-  /// `n + 1`. Steps run in order inside drift's migration transaction.
-  static final Map<int, Future<void> Function(Migrator m, AppDatabase db)>
-      _upgradeSteps = {};
+  /// Schema upgrades, one step per version. Each step uses drift's frozen
+  /// snapshot of that version (app_database.steps.dart), so old steps keep
+  /// working when tables change later. Steps run inside drift's migration
+  /// transaction.
+  static final OnUpgrade _upgrade = stepByStep(
+    // v1 → v2: drop sets and equipment on logged sets. Columns are added
+    // with safe defaults; existing rows are kept unchanged.
+    from1To2: (m, schema) async {
+      await m.addColumn(schema.sessionSets, schema.sessionSets.isDropSet);
+      await m.addColumn(schema.sessionSets, schema.sessionSets.equipment);
+      await m.addColumn(schema.sessionSets, schema.sessionSets.rodWeightKg);
+      await m.addColumn(schema.draftSets, schema.draftSets.isDropSet);
+      await m.addColumn(schema.draftSets, schema.draftSets.equipment);
+      await m.addColumn(schema.draftSets, schema.draftSets.rodWeightKg);
+    },
+    // v2 → v3: a drop set's drops are stored inside the set itself.
+    from2To3: (m, schema) async {
+      await m.addColumn(schema.sessionSets, schema.sessionSets.dropStages);
+      await m.addColumn(schema.draftSets, schema.draftSets.dropStages);
+    },
+  );
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -73,13 +92,7 @@ class AppDatabase extends _$AppDatabase {
             // Never touch data written by a newer schema.
             throw DatabaseTooNewException(from, to);
           }
-          for (var version = from; version < to; version++) {
-            final step = _upgradeSteps[version];
-            if (step == null) {
-              throw StateError('No migration from schema v$version.');
-            }
-            await step(m, this);
-          }
+          await _upgrade(m, from, to);
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');

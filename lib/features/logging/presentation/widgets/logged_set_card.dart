@@ -5,6 +5,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/premium_card.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../domain/models/workout_set.dart';
+import 'set_details.dart';
 
 /// Compact elevated card displaying a single logged set:
 /// SET N badge -> weight × total reps -> Easy/Medium/Hard breakdown + actions.
@@ -54,6 +55,10 @@ class LoggedSetCard extends StatelessWidget {
                   vertical: 3,
                 ),
               ),
+              if (workoutSet.isDropSet) ...[
+                const SizedBox(width: 6),
+                const DropSetBadge(),
+              ],
               const SizedBox(width: AppTokens.spaceSm),
               Expanded(
                 child: Wrap(
@@ -86,6 +91,15 @@ class LoggedSetCard extends StatelessWidget {
               ),
             ],
           ),
+          if (equipmentNote(workoutSet) case final note?) ...[
+            const SizedBox(height: 6),
+            Text(
+              note,
+              style: AppTypography.bodySmall.copyWith(
+                color: AppColors.textMuted,
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Wrap(
             spacing: 14,
@@ -106,6 +120,18 @@ class LoggedSetCard extends StatelessWidget {
               ),
             ],
           ),
+          // A drop set's drops belong to this one set.
+          if (workoutSet.drops.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            DropStagesSummary(set: workoutSet),
+            const SizedBox(height: 6),
+            Text(
+              'Drop set volume: ${formatKg(workoutSet.volume)} kg',
+              style: AppTypography.labelSmall.copyWith(
+                color: AppColors.textMuted,
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Container(height: 1, color: AppColors.borderSubtle),
           const SizedBox(height: 6),

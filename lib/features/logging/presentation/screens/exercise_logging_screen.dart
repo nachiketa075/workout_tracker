@@ -8,6 +8,7 @@ import '../../../../core/widgets/mobile_page_container.dart';
 import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_card.dart';
 import '../../../../core/widgets/section_header.dart';
+import '../../../../core/widgets/selectable_chip.dart';
 import '../../../../core/widgets/status_chip.dart';
 import '../../../achievements/presentation/screens/exercise_pr_history_screen.dart';
 import '../../../progress/domain/services/exercise_progress_calculator.dart';
@@ -17,13 +18,17 @@ import '../../../workouts/data/workout_session_repository.dart';
 import '../../../workouts/domain/models/exercise.dart';
 import '../../../workouts/domain/models/workout_session.dart';
 import '../../data/in_memory_log_repository.dart';
+import '../../domain/models/drop_stage.dart';
+import '../../domain/models/exercise_equipment.dart';
 import '../../domain/models/workout_set.dart';
+import '../../domain/services/equipment_preferences.dart';
 import '../../domain/services/rest_timer.dart';
 import '../widgets/edit_set_dialog.dart';
 import '../widgets/last_time_sets.dart';
 import '../widgets/logged_set_card.dart';
 import '../widgets/rep_effort_breakdown_input.dart';
 import '../widgets/rest_timer_card.dart';
+import '../widgets/set_details.dart';
 
 /// Exercise Logging screen supporting weight, total reps, and per-rep
 /// Easy / Medium / Hard effort breakdown with strict sum validation,
@@ -52,14 +57,61 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
   late final TextEditingController _hardController;
   String? _validationError;
 
+  final EquipmentPreferences _equipmentPrefs = EquipmentPreferences.instance;
+
+  /// Equipment choices for this exercise (empty for most exercises; `null`
+  /// stands for "Total weight").
+  late final List<ExerciseEquipment?> _equipmentOptions;
+  ExerciseEquipment? _equipment;
+
+  /// This exercise's own bar, used instead of the default bar when on.
+  bool _useCustomBar = false;
+  late final TextEditingController _customBarController;
+
+  /// Lets the default bar weight be entered here when it isn't set yet.
+  late final TextEditingController _defaultBarController;
+  late final bool _askForDefaultBar;
+
+  /// Whether the set being logged is a drop set (main + drops = one set).
+  bool _isDropSet = false;
+  final DropStagesController _drops = DropStagesController();
+
+  bool get _isBarbell => _equipment == ExerciseEquipment.barbell;
+
+  /// Bar weight for the set being logged: this exercise's own bar, or the
+  /// default bar weight.
+  double? get _barKg => _useCustomBar
+      ? parseKg(_customBarController.text)
+      : _equipmentPrefs.defaultBarWeightKg ??
+          parseKg(_defaultBarController.text);
+
+  /// History matching the selected equipment (e.g. "Preacher Curl —
+  /// Barbell"), so quick-fill, progress and records never mix equipment.
+  String get _historyName =>
+      ExerciseEquipment.historyName(widget.exercise.name, _equipment);
+
   @override
   void initState() {
     super.initState();
-    final existingSets = _repository.getSetsForExercise(widget.exercise.name);
+    final name = widget.exercise.name;
+    final existingSets = _repository.getSetsForExercise(name);
+
+    // Remembered equipment, default bar and this exercise's own bar.
+    _equipmentOptions = ExerciseEquipment.optionsFor(name);
+    _equipment = _equipmentPrefs.selectedFor(name);
+    _useCustomBar = _equipmentPrefs.usesCustomBar(name);
+    final customBar = _equipmentPrefs.choiceFor(name)?.customBarWeightKg;
+    _customBarController = TextEditingController(
+      text: customBar == null ? '' : formatKg(customBar),
+    );
+    _askForDefaultBar = _equipmentPrefs.defaultBarWeightKg == null;
+    _defaultBarController = TextEditingController();
 
     if (existingSets.isNotEmpty) {
       final lastSet = existingSets.last;
-      final weight = lastSet.weightKg;
+      final weight = _isBarbell
+          ? lastSet.plateWeightKg ?? lastSet.weightKg
+          : lastSet.weightKg;
       _weightController = TextEditingController(
         text: weight % 1 == 0 ? weight.toInt().toString() : weight.toString(),
       );
@@ -89,6 +141,9 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
     _easyController.dispose();
     _mediumController.dispose();
     _hardController.dispose();
+    _customBarController.dispose();
+    _defaultBarController.dispose();
+    _drops.dispose();
     super.dispose();
   }
 
@@ -107,22 +162,30 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
         session.date.month,
         session.date.day,
       );
-      if (day.isBefore(today) && session.hasExercise(widget.exercise.name)) {
+      if (day.isBefore(today) && session.hasExercise(_historyName)) {
         return session;
       }
     }
     return null;
   }
 
-  /// Fills the inputs with a set from last time.
+  /// Fills the inputs with a set from last time (a drop set fills its
+  /// drops too).
   void _fillFromSet(WorkoutSet set) {
-    final w = set.weightKg;
+    final bar = _isBarbell ? set.rodWeightKg : null;
+    final w = bar == null ? set.weightKg : set.weightKg - bar;
     _weightController.text =
         w % 1 == 0 ? w.toInt().toString() : w.toString();
     _repsController.text = '${set.reps}';
     _easyController.text = '${set.easyReps}';
     _mediumController.text = '${set.mediumReps}';
     _hardController.text = '${set.hardReps}';
+    _isDropSet = set.isDropSet && set.drops.isNotEmpty;
+    if (_isDropSet) {
+      _drops.setFrom(set.drops, barKg: bar);
+    } else {
+      _drops.clear();
+    }
     _onInputChanged();
   }
 
@@ -130,6 +193,55 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
     setState(() {
       _validationError = null;
     });
+  }
+
+  void _selectEquipment(ExerciseEquipment? equipment) {
+    setState(() {
+      _equipment = equipment;
+      _validationError = null;
+    });
+    _equipmentPrefs.setEquipment(widget.exercise.name, equipment);
+  }
+
+  void _setSetType(bool isDropSet) {
+    setState(() {
+      _isDropSet = isDropSet;
+      _validationError = null;
+      if (isDropSet && _drops.length == 0) _drops.add();
+    });
+  }
+
+  /// Switches between the default bar and this exercise's own bar. Never
+  /// changes the default bar weight.
+  void _setUseCustomBar(bool useCustom) {
+    setState(() {
+      _useCustomBar = useCustom;
+      _validationError = null;
+    });
+    _equipmentPrefs.setCustomBar(
+      widget.exercise.name,
+      useCustom: useCustom,
+      weightKg: parseKg(_customBarController.text),
+    );
+  }
+
+  void _onCustomBarChanged(String text) {
+    final kg = parseKg(text);
+    if (kg != null && kg >= 0) {
+      _equipmentPrefs.setCustomBar(
+        widget.exercise.name,
+        useCustom: true,
+        weightKg: kg,
+      );
+    }
+    _onInputChanged();
+  }
+
+  /// The default bar weight entered here (only shown while it isn't set).
+  void _onDefaultBarChanged(String text) {
+    final kg = parseKg(text);
+    if (kg != null && kg >= 0) _equipmentPrefs.setDefaultBarWeight(kg);
+    _onInputChanged();
   }
 
   Future<void> _onAddSet() async {
@@ -149,6 +261,20 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
       return;
     }
 
+    double? bar;
+    if (_isBarbell) {
+      bar = _barKg;
+      if (bar == null || bar < 0) {
+        setState(() {
+          _validationError = _useCustomBar
+              ? 'Enter this exercise\'s bar weight (0 kg or more).'
+              : 'Enter the default bar weight (0 kg or more).';
+        });
+        return;
+      }
+    }
+
+    // Main stage keeps the existing effort validation.
     final error = WorkoutSet.validateEffortBreakdown(
       totalReps: reps,
       easyReps: easyReps,
@@ -163,18 +289,39 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
       return;
     }
 
+    var drops = const <DropStage>[];
+    if (_isDropSet) {
+      final (parsed, dropError) = _drops.read(barKg: bar);
+      if (dropError != null) {
+        setState(() {
+          _validationError = dropError;
+        });
+        return;
+      }
+      drops = parsed;
+    }
+
     final newSet = WorkoutSet(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
-      weightKg: weight,
+      // Barbell sets store the total (bar + plates); dumbbell sets the
+      // weight per hand.
+      weightKg: bar == null ? weight : bar + weight,
       reps: reps,
       easyReps: easyReps,
       mediumReps: mediumReps,
       hardReps: hardReps,
+      isDropSet: _isDropSet,
+      drops: drops,
+      equipment: _equipment,
+      rodWeightKg: bar,
     );
 
     setState(() {
       _validationError = null;
+      // The whole drop set (main + drops) is ONE logged set.
       _repository.addSet(widget.exercise.name, newSet);
+      _isDropSet = false;
+      _drops.clear();
     });
     if (RestTimer.instance.autoStart) {
       RestTimer.instance.start();
@@ -240,7 +387,7 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ExercisePrHistoryScreen(
-          exerciseName: widget.exercise.name,
+          exerciseName: _historyName,
         ),
       ),
     );
@@ -257,7 +404,7 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
     final lastSession = _lastSessionWithExercise();
     final progressData = ExerciseProgressCalculator.instance
         .calculateFromRepository(
-      exerciseName: widget.exercise.name,
+      exerciseName: _historyName,
       sessionRepository:
           widget.sessionRepository ?? InMemoryWorkoutSessionRepository.instance,
     );
@@ -379,25 +526,78 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
                       useMicroLabel: true,
                       padding: EdgeInsets.only(bottom: AppTokens.spaceMd),
                     ),
+                    if (_equipmentOptions.isNotEmpty) ...[
+                      Text(
+                        'Equipment',
+                        style: AppTypography.labelSmall.copyWith(
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: AppTokens.spaceSm,
+                        runSpacing: AppTokens.spaceSm,
+                        children: [
+                          for (final option in _equipmentOptions)
+                            SelectableChip(
+                              key: ValueKey(
+                                'equipment_${option?.name ?? 'total'}',
+                              ),
+                              label: ExerciseEquipment.optionLabel(option),
+                              selected: _equipment == option,
+                              onTap: () => _selectEquipment(option),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: AppTokens.spaceLg),
+                    ],
                     if (lastSession != null) ...[
                       LastTimeSets(
-                        sets: lastSession.getSetsForExercise(
-                          widget.exercise.name,
-                        ),
+                        sets: lastSession.getSetsForExercise(_historyName),
                         date: lastSession.date,
                         nextIndex: sets.length,
                         onPick: _fillFromSet,
                       ),
                       const SizedBox(height: AppTokens.spaceLg),
                     ],
+                    SetTypeSelector(
+                      isDropSet: _isDropSet,
+                      onChanged: _setSetType,
+                    ),
+                    const SizedBox(height: AppTokens.spaceLg),
+                    if (_isBarbell) ...[
+                      _BarWeightSection(
+                        exerciseName: widget.exercise.name,
+                        defaultBarKg: _equipmentPrefs.defaultBarWeightKg,
+                        askForDefault: _askForDefaultBar,
+                        useCustomBar: _useCustomBar,
+                        customBarController: _customBarController,
+                        defaultBarController: _defaultBarController,
+                        onUseCustomBar: _setUseCustomBar,
+                        onCustomBarChanged: _onCustomBarChanged,
+                        onDefaultBarChanged: _onDefaultBarChanged,
+                      ),
+                      const SizedBox(height: AppTokens.spaceMd),
+                    ],
+                    if (_isDropSet) ...[
+                      Text(
+                        'MAIN',
+                        style: AppTypography.sectionLabel.copyWith(
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: AppTokens.spaceSm),
+                    ],
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Weight (kg)',
+                                weightFieldLabel(_equipment),
                                 style: AppTypography.labelSmall.copyWith(
                                   color: AppColors.textSecondary,
                                   fontWeight: FontWeight.w600,
@@ -458,6 +658,13 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
                         ),
                       ],
                     ),
+                    if (_isBarbell) ...[
+                      const SizedBox(height: AppTokens.spaceSm),
+                      BarbellTotalLine(
+                        rodKg: _barKg,
+                        plateKg: parseKg(_weightController.text, emptyValue: 0),
+                      ),
+                    ],
                     const SizedBox(height: AppTokens.spaceLg),
                     RepEffortBreakdownInput(
                       easyController: _easyController,
@@ -470,9 +677,28 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
                       mediumFieldKey: const ValueKey('medium_reps_input'),
                       hardFieldKey: const ValueKey('hard_reps_input'),
                     ),
+                    if (_isDropSet) ...[
+                      const SizedBox(height: AppTokens.spaceLg),
+                      Text(
+                        'DROPS',
+                        style: AppTypography.sectionLabel.copyWith(
+                          color: AppColors.warning,
+                        ),
+                      ),
+                      const SizedBox(height: AppTokens.spaceSm),
+                      DropStagesEditor(
+                        controller: _drops,
+                        weightSuffix: _isBarbell
+                            ? 'plates kg'
+                            : _equipment == ExerciseEquipment.dumbbell
+                                ? 'kg / hand'
+                                : 'kg',
+                        onChanged: _onInputChanged,
+                      ),
+                    ],
                     const SizedBox(height: AppTokens.spaceLg),
                     PremiumButton(
-                      label: 'Add Set',
+                      label: _isDropSet ? 'Add Drop Set' : 'Add Set',
                       icon: Icons.add_rounded,
                       onPressed: _onAddSet,
                     ),
@@ -538,6 +764,126 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Bar weight for barbell sets: the default bar (set in Settings, or here
+/// the first time) or this exercise's own bar.
+class _BarWeightSection extends StatelessWidget {
+  const _BarWeightSection({
+    required this.exerciseName,
+    required this.defaultBarKg,
+    required this.askForDefault,
+    required this.useCustomBar,
+    required this.customBarController,
+    required this.defaultBarController,
+    required this.onUseCustomBar,
+    required this.onCustomBarChanged,
+    required this.onDefaultBarChanged,
+  });
+
+  final String exerciseName;
+  final double? defaultBarKg;
+  final bool askForDefault;
+  final bool useCustomBar;
+  final TextEditingController customBarController;
+  final TextEditingController defaultBarController;
+  final ValueChanged<bool> onUseCustomBar;
+  final ValueChanged<String> onCustomBarChanged;
+  final ValueChanged<String> onDefaultBarChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final hintStyle = AppTypography.bodySmall.copyWith(
+      color: AppColors.textMuted,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Bar weight',
+          style: AppTypography.labelSmall.copyWith(
+            color: AppColors.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: AppTokens.spaceSm,
+          runSpacing: AppTokens.spaceSm,
+          children: [
+            SelectableChip(
+              key: const ValueKey('bar_default'),
+              label: defaultBarKg == null
+                  ? 'Default bar'
+                  : 'Default · ${formatKg(defaultBarKg!)} kg',
+              selected: !useCustomBar,
+              onTap: () => onUseCustomBar(false),
+            ),
+            SelectableChip(
+              key: const ValueKey('bar_custom'),
+              label: 'Custom bar',
+              selected: useCustomBar,
+              onTap: () => onUseCustomBar(true),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppTokens.spaceSm),
+        if (useCustomBar)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: KgField(
+                  label: 'Custom bar weight (kg)',
+                  controller: customBarController,
+                  fieldKey: const ValueKey('custom_bar_input'),
+                  onChanged: onCustomBarChanged,
+                ),
+              ),
+              const SizedBox(width: AppTokens.spaceMd),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'Only for $exerciseName. Your default bar stays the same.',
+                    style: hintStyle,
+                  ),
+                ),
+              ),
+            ],
+          )
+        else if (askForDefault)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: KgField(
+                  label: 'Default bar weight (kg)',
+                  controller: defaultBarController,
+                  fieldKey: const ValueKey('default_bar_input'),
+                  onChanged: onDefaultBarChanged,
+                ),
+              ),
+              const SizedBox(width: AppTokens.spaceMd),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'Saved for all barbell exercises. Change it in Settings.',
+                    style: hintStyle,
+                  ),
+                ),
+              ),
+            ],
+          )
+        else
+          Text(
+            'Using your default bar from Settings.',
+            style: hintStyle,
+          ),
+      ],
     );
   }
 }

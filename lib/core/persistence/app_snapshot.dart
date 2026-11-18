@@ -6,6 +6,7 @@ import '../../features/achievements/data/in_memory_achievement_repository.dart';
 import '../../features/achievements/domain/models/achievement.dart';
 import '../../features/logging/data/in_memory_log_repository.dart';
 import '../../features/logging/domain/models/workout_set.dart';
+import '../../features/logging/domain/services/equipment_preferences.dart';
 import '../../features/logging/domain/services/rest_timer.dart';
 import '../../features/today/data/in_memory_bodyweight_repository.dart';
 import '../../features/today/domain/models/bodyweight_entry.dart';
@@ -20,16 +21,26 @@ class AppPreferences {
     this.blackAndWhite = false,
     this.restTimerSeconds = 90,
     this.restTimerAutoStart = true,
+    this.exerciseEquipment = const {},
+    this.defaultBarWeightKg,
   });
 
   final bool blackAndWhite;
   final int restTimerSeconds;
   final bool restTimerAutoStart;
 
+  /// Remembered equipment and custom bar per exercise.
+  final Map<String, EquipmentChoice> exerciseEquipment;
+
+  /// Default barbell / rod weight for every barbell exercise (null = unset).
+  final double? defaultBarWeightKg;
+
   static AppPreferences capture() => AppPreferences(
         blackAndWhite: ThemeNotifier.instance.isBlackAndWhite,
         restTimerSeconds: RestTimer.instance.presetSeconds,
         restTimerAutoStart: RestTimer.instance.autoStart,
+        exerciseEquipment: EquipmentPreferences.instance.all,
+        defaultBarWeightKg: EquipmentPreferences.instance.defaultBarWeightKg,
       );
 
   void apply() {
@@ -38,12 +49,34 @@ class AppPreferences {
       seconds: restTimerSeconds,
       autoStart: restTimerAutoStart,
     );
+    EquipmentPreferences.instance.restore(
+      defaultBarWeightKg: defaultBarWeightKg,
+      choices: exerciseEquipment,
+    );
   }
 
-  Map<String, Object> toJson() => {
+  /// These preferences with equipment settings from [other] added where
+  /// none exist here (used when merging a backup).
+  AppPreferences withMissingEquipmentFrom(AppPreferences other) =>
+      AppPreferences(
+        blackAndWhite: blackAndWhite,
+        restTimerSeconds: restTimerSeconds,
+        restTimerAutoStart: restTimerAutoStart,
+        exerciseEquipment: {...other.exerciseEquipment, ...exerciseEquipment},
+        defaultBarWeightKg: defaultBarWeightKg ?? other.defaultBarWeightKg,
+      );
+
+  /// Every key is always present (null when unset), so clearing a value is
+  /// saved as well.
+  Map<String, Object?> toJson() => {
         'blackAndWhite': blackAndWhite,
         'restTimerSeconds': restTimerSeconds,
         'restTimerAutoStart': restTimerAutoStart,
+        'exerciseEquipment': {
+          for (final entry in exerciseEquipment.entries)
+            entry.key: entry.value.toJson(),
+        },
+        'defaultBarWeightKg': defaultBarWeightKg,
       };
 
   /// Reads preferences, falling back to defaults for missing or invalid
@@ -54,6 +87,8 @@ class AppPreferences {
   }) {
     const defaults = AppPreferences();
     final seconds = json?['restTimerSeconds'];
+    final equipment = json?['exerciseEquipment'];
+    final defaultBar = json?['defaultBarWeightKg'];
     return AppPreferences(
       blackAndWhite: json?['blackAndWhite'] as bool? ??
           legacyBlackAndWhite ??
@@ -63,6 +98,15 @@ class AppPreferences {
           : defaults.restTimerSeconds,
       restTimerAutoStart:
           json?['restTimerAutoStart'] as bool? ?? defaults.restTimerAutoStart,
+      exerciseEquipment: {
+        if (equipment is Map)
+          for (final entry in equipment.entries)
+            if (entry.key is String &&
+                EquipmentChoice.fromJson(entry.value) != null)
+              entry.key as String: EquipmentChoice.fromJson(entry.value)!,
+      },
+      defaultBarWeightKg:
+          defaultBar is num && defaultBar >= 0 ? defaultBar.toDouble() : null,
     );
   }
 
@@ -90,11 +134,19 @@ class AppPreferences {
       other is AppPreferences &&
       blackAndWhite == other.blackAndWhite &&
       restTimerSeconds == other.restTimerSeconds &&
-      restTimerAutoStart == other.restTimerAutoStart;
+      restTimerAutoStart == other.restTimerAutoStart &&
+      mapEquals(exerciseEquipment, other.exerciseEquipment) &&
+      defaultBarWeightKg == other.defaultBarWeightKg;
 
   @override
-  int get hashCode =>
-      Object.hash(blackAndWhite, restTimerSeconds, restTimerAutoStart);
+  int get hashCode => Object.hash(
+        blackAndWhite,
+        restTimerSeconds,
+        restTimerAutoStart,
+        Object.hashAllUnordered(exerciseEquipment.entries
+            .map((e) => Object.hash(e.key, e.value))),
+        defaultBarWeightKg,
+      );
 }
 
 /// Everything the app saves: completed workouts, personal records,
@@ -202,7 +254,7 @@ class AppSnapshot {
             .where((b) => !bodyweightDays.contains(_dayKey(b.date))),
       ],
       draftSets: mergedDrafts,
-      preferences: preferences,
+      preferences: preferences.withMissingEquipmentFrom(incoming.preferences),
     );
   }
 

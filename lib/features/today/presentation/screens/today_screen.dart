@@ -16,7 +16,9 @@ import '../../../achievements/domain/services/personal_record_service.dart';
 import '../../../achievements/presentation/screens/achievements_screen.dart';
 import '../../../bodyweight/presentation/screens/bodyweight_history_screen.dart';
 import '../../../logging/data/in_memory_log_repository.dart';
+import '../../../logging/domain/models/exercise_equipment.dart';
 import '../../../logging/domain/models/workout_set.dart';
+import '../../../logging/domain/services/equipment_preferences.dart';
 import '../../../logging/presentation/screens/exercise_logging_screen.dart';
 import '../../../workouts/data/in_memory_workout_session_repository.dart';
 import '../../../workouts/data/workout_schedule.dart';
@@ -164,12 +166,20 @@ class _TodayScreenState extends State<TodayScreen> {
       WorkoutSession.sessionIdFor(date, weekday);
 
   Future<void> _onCompleteWorkout(DailyWorkout workout, DateTime date) async {
+    // Sets done with chosen equipment are stored under the equipment's
+    // history name (e.g. "Preacher Curl — Barbell"), so history, records and
+    // progression never mix equipment. Other sets keep the exercise name.
     final Map<String, List<WorkoutSet>> exerciseSets = {};
     for (final exercise in workout.exercises) {
       final sets =
           InMemoryLogRepository.instance.getSetsForExercise(exercise.name);
-      if (sets.isNotEmpty) {
-        exerciseSets[exercise.name] = List<WorkoutSet>.from(sets);
+      for (final set in sets) {
+        exerciseSets
+            .putIfAbsent(
+              ExerciseEquipment.historyName(exercise.name, set.equipment),
+              () => [],
+            )
+            .add(set);
       }
     }
 
@@ -243,7 +253,8 @@ class _TodayScreenState extends State<TodayScreen> {
       index: index + 1,
       exercise: exercise,
       comparison: ProgressionSuggestionService.instance.compareExerciseHistory(
-        exerciseName: exercise.name,
+        exerciseName:
+            EquipmentPreferences.instance.historyNameFor(exercise.name),
         workoutName: workout.title,
         weekday: workout.weekday,
         currentDate: date,
