@@ -1,0 +1,229 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:workout_tracker/core/database/app_database.dart';
+import 'package:workout_tracker/core/persistence/persistence_service.dart';
+import 'package:workout_tracker/core/persistence/storage/drift_storage.dart';
+import 'package:workout_tracker/features/achievements/data/in_memory_achievement_repository.dart';
+import 'package:workout_tracker/features/achievements/domain/services/personal_record_service.dart';
+import 'package:workout_tracker/features/logging/data/in_memory_log_repository.dart';
+import 'package:workout_tracker/features/logging/domain/models/workout_set.dart';
+import 'package:workout_tracker/features/logging/domain/services/equipment_preferences.dart';
+import 'package:workout_tracker/features/today/data/in_memory_bodyweight_repository.dart';
+import 'package:workout_tracker/features/workouts/data/in_memory_workout_session_repository.dart';
+import 'package:workout_tracker/features/workouts/data/workout_schedule.dart';
+import 'package:workout_tracker/features/workouts/domain/models/daily_workout.dart';
+import 'package:workout_tracker/features/workouts/domain/models/exercise.dart';
+import 'package:workout_tracker/features/workouts/domain/models/workout_session.dart';
+
+/// Days of the previous plan that held exercises this update removes,
+/// renames or moves.
+const _previousPlan = [
+  DailyWorkout(
+    weekday: DateTime.monday,
+    dayName: 'Monday',
+    title: 'Back + Forearms',
+    exercises: [
+      Exercise(name: 'Chest-Supported Dumbbell Row', targetMuscle: 'Mid Back'),
+    ],
+  ),
+  DailyWorkout(
+    weekday: DateTime.thursday,
+    dayName: 'Thursday',
+    title: 'Legs + Abs',
+    previousTitles: ['Legs'],
+    exercises: [
+      Exercise(name: 'Seated / Lying Leg Curl', targetMuscle: 'Hamstrings'),
+      Exercise(name: 'Hanging Leg Raise', targetMuscle: 'Abs'),
+    ],
+  ),
+  DailyWorkout(
+    weekday: DateTime.friday,
+    dayName: 'Friday',
+    title: 'Back + Rear Delts',
+    exercises: [
+      Exercise(name: 'Chest-Supported T-Bar Row', targetMuscle: 'Mid Back'),
+      Exercise(name: 'Neutral-Grip Lat Pulldown', targetMuscle: 'Lats'),
+    ],
+  ),
+  DailyWorkout(
+    weekday: DateTime.saturday,
+    dayName: 'Saturday',
+    title: 'Chest + Shoulders',
+    exercises: [Exercise(name: 'Reverse Pec Deck', targetMuscle: 'Rear Delts')],
+  ),
+];
+
+WorkoutSet _set(String id, double kg, int reps) => WorkoutSet(
+  id: id,
+  weightKg: kg,
+  reps: reps,
+  easyReps: reps - 2,
+  mediumReps: 1,
+  hardReps: 1,
+);
+
+WorkoutSession _session(
+  DateTime date,
+  String workoutName,
+  Map<String, List<WorkoutSet>> sets,
+) => WorkoutSession(
+  id: WorkoutSession.sessionIdFor(date, date.weekday),
+  date: date,
+  weekday: date.weekday,
+  workoutName: workoutName,
+  exerciseSets: sets,
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final service = PersistenceService.instance;
+  final sessions = InMemoryWorkoutSessionRepository.instance;
+  final records = InMemoryAchievementRepository.instance;
+  final logs = InMemoryLogRepository.instance;
+  final bodyweight = InMemoryBodyweightRepository.instance;
+  final prefs = EquipmentPreferences.instance;
+
+  late Directory dir;
+  late File file;
+
+  void clearMemory() {
+    sessions.clear();
+    records.clear();
+    logs.clear();
+    bodyweight.clear();
+    prefs.resetForTest();
+  }
+
+  setUp(() async {
+    await service.shutdownForTest();
+    clearMemory();
+    dir = await Directory.systemTemp.createTemp('plan_update_test');
+    file = File('${dir.path}/workout_tracker.sqlite');
+  });
+  tearDown(() async {
+    await service.shutdownForTest();
+    clearMemory();
+    await dir.delete(recursive: true);
+  });
+
+  /// Opens the app's storage; opening syncs the current plan.
+  Future<AppDatabase> launch() async {
+    await service.shutdownForTest();
+    clearMemory();
+    final db = AppDatabase(NativeDatabase(file));
+    final storage = DriftStorage(
+      db,
+      backupDirectory: () async => Directory('${dir.path}/backups'),
+    );
+    await storage.open();
+    await service.init(storage: storage);
+    return db;
+  }
+
+  /// Everything the plan update must leave alone, as comparable JSON.
+  String userData() => jsonEncode({
+    'sessions': [for (final s in sessions.getAllSessions()) s.toJson()],
+    'records': [for (final a in records.getAllInInsertionOrder()) a.toJson()],
+    'drafts': {
+      for (final e in logs.getAllSets().entries)
+        e.key: [for (final s in e.value) s.toJson()],
+    },
+    'bodyweight': [
+      for (final e in bodyweight.getAllEntries()) '${e.date} ${e.weightKg}',
+    ],
+    'defaultBar': prefs.defaultBarWeightKg,
+  });
+
+  test(
+    'the new plan leaves history, records, drafts and settings untouched',
+    () async {
+      // History logged while the previous plan was in use.
+      await launch();
+      final history = [
+        _session(DateTime(2026, 11, 6), 'Back + Rear Delts', {
+          'Chest-Supported T-Bar Row': [_set('f1', 40, 10)],
+          'Neutral-Grip Lat Pulldown': [_set('f2', 50, 10)],
+        }),
+        _session(DateTime(2026, 11, 9), 'Back + Forearms', {
+          'Chest-Supported Dumbbell Row': [_set('m1', 22, 10)],
+        }),
+        _session(DateTime(2026, 11, 12), 'Legs + Abs', {
+          'Seated / Lying Leg Curl': [_set('t1', 35, 12)],
+          'Hanging Leg Raise': [_set('t2', 0, 12)],
+        }),
+        _session(DateTime(2026, 11, 13), 'Back + Rear Delts', {
+          'Chest-Supported T-Bar Row': [_set('f3', 45, 10)],
+          'Neutral-Grip Lat Pulldown': [_set('f4', 55, 10)],
+        }),
+        _session(DateTime(2026, 11, 14), 'Chest + Shoulders', {
+          'Reverse Pec Deck': [_set('s1', 30, 15)],
+        }),
+      ];
+      for (final session in history) {
+        sessions.saveSession(session);
+        PersonalRecordService.instance.evaluateAndRecordSessionPRs(
+          completedSession: session,
+          sessionRepository: sessions,
+          achievementRepository: records,
+        );
+      }
+      expect(
+        records.getAchievementsForSession(history[3].id),
+        isNotEmpty,
+        reason: 'records exist for removed exercises',
+      );
+      logs.addSet('Neutral-Grip Lat Pulldown', _set('draft', 57.5, 8));
+      bodyweight.setBodyweight(DateTime(2026, 11, 13), 72.5);
+      prefs.setDefaultBarWeight(20);
+      await service.saveNow();
+      final before = userData();
+      await service.shutdownForTest();
+
+      // The device still has the previous plan stored.
+      final old = AppDatabase(NativeDatabase(file));
+      await old.planDao.sync(_previousPlan, DateTime(2026, 11, 15));
+      final oldNames = [
+        for (final day in await old.planDao.export())
+          for (final e in day['exercises'] as List) (e as Map)['name'],
+      ];
+      expect(oldNames, contains('Neutral-Grip Lat Pulldown'));
+      await old.close();
+
+      // Starting the updated app syncs the new plan…
+      final db = await launch();
+      final planNames = {
+        for (final day in await db.planDao.export())
+          for (final e in day['exercises'] as List) (e as Map)['name'],
+      };
+      expect(planNames, {
+        for (final day in WorkoutSchedule.weeklySchedule)
+          for (final e in day.exercises) e.name,
+      });
+      expect(planNames, isNot(contains('Neutral-Grip Lat Pulldown')));
+
+      // …and every logged set, record, draft and setting is unchanged.
+      expect(userData(), before);
+      expect(sessions.getSessionById(history[3].id)!.exercises, [
+        'Chest-Supported T-Bar Row',
+        'Neutral-Grip Lat Pulldown',
+      ]);
+      expect(
+        logs.getSetsForExercise('Neutral-Grip Lat Pulldown'),
+        hasLength(1),
+      );
+    },
+  );
+
+  test('renamed days still match their earlier sessions', () {
+    for (final (weekday, oldTitle) in [
+      (DateTime.thursday, 'Legs + Abs'),
+      (DateTime.friday, 'Back + Rear Delts'),
+    ]) {
+      final day = WorkoutSchedule.getWorkoutForWeekday(weekday);
+      expect(day.previousTitles, contains(oldTitle), reason: day.dayName);
+    }
+  });
+}

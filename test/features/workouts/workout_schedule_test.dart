@@ -30,8 +30,8 @@ void main() {
           (1, 'Monday', 'Back + Forearms', false),
           (2, 'Tuesday', 'Chest + Shoulders', false),
           (3, 'Wednesday', 'Biceps + Triceps', false),
-          (4, 'Thursday', 'Legs + Abs', false),
-          (5, 'Friday', 'Back + Rear Delts', false),
+          (4, 'Thursday', 'Legs', false),
+          (5, 'Friday', 'Back + Shoulders + Abs', false),
           (6, 'Saturday', 'Chest + Shoulders', false),
           (7, 'Sunday', 'Complete Rest', true),
         ],
@@ -39,8 +39,11 @@ void main() {
       expect(WorkoutSchedule.restWeekdays, {DateTime.sunday});
     });
 
-    test('Thursday keeps its earlier "Legs" title for history matching', () {
-      expect(WorkoutSchedule.getWorkoutForWeekday(4).previousTitles, ['Legs']);
+    test('renamed days keep their earlier titles for history matching', () {
+      expect(WorkoutSchedule.getWorkoutForWeekday(4).previousTitles,
+          ['Legs + Abs']);
+      expect(WorkoutSchedule.getWorkoutForWeekday(5).previousTitles,
+          ['Back + Rear Delts']);
     });
 
     test('getWorkoutForDate selects correctly based on date weekday', () {
@@ -48,7 +51,7 @@ void main() {
       expect(WorkoutSchedule.getWorkoutForDate(DateTime(2026, 11, 9)).title,
           'Back + Forearms');
       expect(WorkoutSchedule.getWorkoutForDate(DateTime(2026, 11, 12)).title,
-          'Legs + Abs');
+          'Legs');
       expect(WorkoutSchedule.getWorkoutForDate(DateTime(2026, 11, 15)).title,
           'Complete Rest');
     });
@@ -59,7 +62,7 @@ void main() {
       expect(_plan(1), [
         ('Deadlift', 3, '3–5', _h),
         ('Lat Pulldown', 3, '8–12', _m),
-        ('Chest-Supported Dumbbell Row', 3, '8–12', _m),
+        ('Dumbbell Row / Seated Cable Row', 3, '8–12', _m),
         ('Straight-Arm Pulldown', 2, '12–15', _l),
         ('Wrist Curl', 2, '12–15', _l),
         ('Reverse Wrist Curl', 2, '12–15', _l),
@@ -84,7 +87,7 @@ void main() {
       );
     });
 
-    test('Wednesday — dedicated arm day', () {
+    test('Wednesday — arm day, listed biceps first for the weekday', () {
       expect(_plan(3), [
         ('Preacher Curl', 3, '8–12', _m),
         ('Barbell Curl', 2, '8–10', _m),
@@ -95,40 +98,57 @@ void main() {
       ]);
     });
 
-    test('Thursday — Legs + Abs with compulsory Leg Press', () {
+    test('Thursday — legs only, with compulsory Leg Press and no abs', () {
       expect(_plan(4), [
         ('Barbell Back Squat', 3, '6–8', _h),
         ('Leg Press', 3, '10–15', _m),
         ('Leg Extension', 2, '12–15', _l),
-        ('Seated / Lying Leg Curl', 3, '10–15', _m),
+        ('Seated Leg Curl', 3, '10–15', _m),
+        ('Lying Leg Curl', 2, '10–12', _m),
         ('Standing Calf Raise', 3, '12–20', _m),
-        ('Hanging Leg Raise', 2, '10–15', _m),
       ]);
+      expect(
+        WorkoutSchedule.getWorkoutForWeekday(4).exercises.map((e) => e.name),
+        isNot(contains('Hanging Leg Raise')),
+      );
       final legPress = WorkoutSchedule.getWorkoutForWeekday(4)
           .exercises
           .singleWhere((e) => e.name == 'Leg Press');
       expect(legPress.isOptional, isFalse);
     });
 
-    test('Friday — Back + Rear Delts', () {
+    test('Friday — Back + Shoulders + Abs with compulsory Pull-Ups', () {
       expect(_plan(5), [
         ('Pull-Ups', 3, '6–10', _m),
-        ('Chest-Supported T-Bar Row', 3, '8–12', _m),
-        ('Neutral-Grip Lat Pulldown', 2, '10–12', _m),
+        ('T-Bar Row', 3, '8–12', _m),
+        ('Seated Dumbbell Shoulder Press', 2, '8–12', _m),
         ('Reverse Pec Deck', 3, '12–20', _l),
         ('Dumbbell Shrugs', 2, '12–15', _m),
+        ('Hanging Leg Raise', 2, '10–15', _m),
       ]);
+      final friday = WorkoutSchedule.getWorkoutForWeekday(5).exercises;
+      expect(friday.first.isOptional, isFalse, reason: 'Pull-Ups compulsory');
+      expect(friday.singleWhere((e) => e.name == 'Hanging Leg Raise').targetMuscle,
+          'Abs');
     });
 
-    test('Saturday — Chest + Shoulders with Incline Bench Press', () {
+    test('Saturday — Chest + Shoulders with Machine Shoulder Press', () {
       expect(_plan(6), [
         ('Incline Bench Press', 3, '8–10', _m),
         ('Decline Dumbbell Press', 3, '8–12', _m),
         ('Flat Dumbbell Press', 2, '10–12', _m),
+        ('Machine Shoulder Press', 2, '10–12', _m),
         ('Pec Deck Fly', 2, '12–15', _l),
         ('Dumbbell Lateral Raise', 3, '12–20', _l),
-        ('Reverse Pec Deck', 2, '15–20', _l),
       ]);
+      final press = WorkoutSchedule.getWorkoutForWeekday(6)
+          .exercises
+          .singleWhere((e) => e.name == 'Machine Shoulder Press');
+      expect(press.intensityNote, contains('Not to failure'));
+      expect(
+        WorkoutSchedule.getWorkoutForWeekday(6).exercises.map((e) => e.name),
+        isNot(contains('Reverse Pec Deck')),
+      );
       expect(
         WorkoutSchedule.getWorkoutForWeekday(6).exercises.map((e) => e.name),
         isNot(contains('Incline Dumbbell Press')),
@@ -142,6 +162,44 @@ void main() {
       expect(sunday.exercises.every((e) => e.isOptional), isTrue);
     });
 
+    test('replaced exercises are gone from the plan', () {
+      final names = {
+        for (final day in WorkoutSchedule.weeklySchedule)
+          for (final e in day.exercises) e.name,
+      };
+      for (final removed in [
+        'Neutral-Grip Lat Pulldown',
+        'Chest-Supported Dumbbell Row',
+        'Chest-Supported T-Bar Row',
+        'Seated / Lying Leg Curl',
+      ]) {
+        expect(names, isNot(contains(removed)), reason: removed);
+      }
+    });
+
+    test('target muscles match the plan', () {
+      String target(int weekday, String name) => WorkoutSchedule
+          .getWorkoutForWeekday(weekday)
+          .exercises
+          .singleWhere((e) => e.name == name)
+          .targetMuscle;
+      expect(target(1, 'Dumbbell Row / Seated Cable Row'), 'Mid Back / Lats');
+      expect(target(1, 'Wrist Curl'), 'Forearms (Inner)');
+      expect(target(1, 'Reverse Wrist Curl'), 'Forearms (Outer)');
+      expect(target(2, 'Flat Bench Press'), 'Mid Chest');
+      expect(target(2, 'Pec Deck Fly'), 'Overall Chest');
+      expect(target(2, 'Smith Machine Shoulder Press'), 'Front Delts');
+      expect(target(3, 'Hammer Curl'), 'Brachialis / Forearm');
+      expect(target(3, 'Triceps Pushdown'), 'Triceps (Lateral/Medial)');
+      expect(target(3, 'Overhead Dumbbell Triceps Extension'),
+          'Triceps (Long Head)');
+      expect(target(5, 'T-Bar Row'), 'Mid Back / Lats');
+      expect(target(5, 'Seated Dumbbell Shoulder Press'), 'Front Delts');
+      expect(target(5, 'Dumbbell Shrugs'), 'Upper Traps');
+      expect(target(6, 'Flat Dumbbell Press'), 'Mid Chest');
+      expect(target(6, 'Machine Shoulder Press'), 'Front Delts');
+    });
+
     test('every exercise has sets, reps and intensity', () {
       for (final day in WorkoutSchedule.weeklySchedule) {
         for (final e in day.exercises) {
@@ -150,6 +208,110 @@ void main() {
           expect(e.reps, isNotNull, reason: where);
           expect(e.intensity, isNotNull, reason: where);
         }
+      }
+    });
+  });
+
+  group('Wednesday arm day alternates every ISO week', () {
+    List<String> names(DateTime date) => [
+          for (final e in WorkoutSchedule.getWorkoutForDate(date).exercises)
+            e.name,
+        ];
+
+    const bicepsFirst = [
+      'Preacher Curl',
+      'Barbell Curl',
+      'Hammer Curl',
+      'Triceps Pushdown',
+      'Overhead Dumbbell Triceps Extension',
+      'Lying Dumbbell Triceps Extension',
+      'Push-Ups',
+      'Pull-Ups',
+    ];
+    const tricepsFirst = [
+      'Triceps Pushdown',
+      'Overhead Dumbbell Triceps Extension',
+      'Lying Dumbbell Triceps Extension',
+      'Preacher Curl',
+      'Barbell Curl',
+      'Hammer Curl',
+      'Push-Ups',
+      'Pull-Ups',
+    ];
+
+    test('ISO week numbers, including year boundaries', () {
+      int week(int y, int m, int d) =>
+          WorkoutSchedule.isoWeekNumber(DateTime(y, m, d));
+      expect(week(2026, 1, 1), 1); // Thursday
+      expect(week(2025, 12, 29), 1); // Monday of 2026-W01
+      expect(week(2021, 1, 1), 53); // Friday in 2020-W53
+      expect(week(2024, 12, 30), 1); // Monday of 2025-W01
+      expect(week(2026, 11, 18), 47);
+      expect(week(2026, 11, 25), 48);
+      expect(week(2026, 12, 30), 53); // 2026 has 53 ISO weeks
+      expect(week(2027, 1, 3), 53); // Sunday still in 2026-W53
+      expect(week(2027, 1, 4), 1);
+      expect(
+        WorkoutSchedule.isoWeekNumber(DateTime(2026, 11, 18, 23, 59)),
+        47,
+        reason: 'time of day does not matter',
+      );
+    });
+
+    test('Week A (odd ISO week): triceps first, then biceps', () {
+      final wednesday = DateTime(2026, 11, 18); // ISO week 47
+      final workout = WorkoutSchedule.getWorkoutForDate(wednesday);
+      expect(WorkoutSchedule.armDayOrderFor(wednesday),
+          ArmDayOrder.tricepsFirst);
+      expect(workout.orderLabel, 'Week A – Triceps first');
+      expect(names(wednesday), tricepsFirst);
+      expect(workout.title, 'Biceps + Triceps');
+    });
+
+    test('Week B (even ISO week): biceps first, then triceps', () {
+      final wednesday = DateTime(2026, 11, 25); // ISO week 48
+      final workout = WorkoutSchedule.getWorkoutForDate(wednesday);
+      expect(WorkoutSchedule.armDayOrderFor(wednesday),
+          ArmDayOrder.bicepsFirst);
+      expect(workout.orderLabel, 'Week B – Biceps first');
+      expect(names(wednesday), bicepsFirst);
+    });
+
+    test('every Wednesday of the year follows its ISO week', () {
+      var date = DateTime(2026, 1, 7); // first Wednesday of 2026
+      while (date.year == 2026) {
+        final odd = WorkoutSchedule.isoWeekNumber(date).isOdd;
+        expect(names(date), odd ? tricepsFirst : bicepsFirst,
+            reason: '$date');
+        date = DateTime(date.year, date.month, date.day + 7);
+      }
+    });
+
+    test('only the order changes: same exercises, sets, reps and intensity',
+        () {
+      final base = WorkoutSchedule.getWorkoutForWeekday(DateTime.wednesday);
+      for (final date in [DateTime(2026, 11, 18), DateTime(2026, 11, 25)]) {
+        final week = WorkoutSchedule.getWorkoutForDate(date);
+        expect(week.exercises.toSet(), base.exercises.toSet());
+        expect(week.exercises.length, base.exercises.length);
+        expect((week.weekday, week.title, week.previousTitles),
+            (base.weekday, base.title, base.previousTitles));
+      }
+    });
+
+    test('the weekday plan and other days have a fixed order and no label',
+        () {
+      final wednesday =
+          WorkoutSchedule.getWorkoutForWeekday(DateTime.wednesday);
+      expect(wednesday.orderLabel, isNull);
+      expect(wednesday.exercises.map((e) => e.name), bicepsFirst);
+      // 2026-11-16 … 2026-11-22: Monday to Sunday of an odd (Week A) week.
+      for (var day = 16; day <= 22; day++) {
+        final date = DateTime(2026, 11, day);
+        if (date.weekday == DateTime.wednesday) continue;
+        final workout = WorkoutSchedule.getWorkoutForDate(date);
+        expect(workout, WorkoutSchedule.getWorkoutForWeekday(date.weekday));
+        expect(workout.orderLabel, isNull, reason: workout.dayName);
       }
     });
   });
@@ -282,10 +444,10 @@ void main() {
           'Push through your feet while maintaining controlled knee movement.',
         );
         yield (
-          'Seated / Lying Leg Curl',
+          'Seated Leg Curl',
           ['Hamstrings'],
           ['Gastrocnemius (Calves)'],
-          'Curl your heels downward and focus on the back of your thighs.',
+          'Curl your heels down and back, focusing on the back of your thighs.',
         );
       }
 

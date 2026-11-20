@@ -2,11 +2,28 @@ import '../domain/models/daily_workout.dart';
 import '../domain/models/exercise.dart';
 import '../domain/models/exercise_intensity.dart';
 
+/// Order of the Wednesday arm day, which alternates every ISO week.
+enum ArmDayOrder {
+  /// Week A (odd ISO week number): triceps exercises first.
+  tricepsFirst('Week A – Triceps first'),
+
+  /// Week B (even ISO week number): biceps exercises first.
+  bicepsFirst('Week B – Biceps first');
+
+  const ArmDayOrder(this.label);
+
+  /// Short label shown on the day (e.g. 'Week A – Triceps first').
+  final String label;
+}
+
 /// Centralized local repository providing the immutable 7-day workout schedule:
 /// six training days plus a complete rest day on Sunday.
 ///
 /// This is the single source of truth for exercises, sets, reps, intensity and
 /// muscle targets; the Guide reads it rather than keeping its own copy.
+///
+/// [weeklySchedule] lists Wednesday's arm day biceps first; use
+/// [getWorkoutForDate] for the order of a specific week.
 abstract final class WorkoutSchedule {
   // ---------------------------------------------------------------------------
   // Daily optional exercises — appended to every day. Suggested volume only;
@@ -41,6 +58,84 @@ abstract final class WorkoutSchedule {
     targetDescription:
         'Pull your elbows down toward your sides and focus on your lats.',
   );
+
+
+  // ---------------------------------------------------------------------------
+  // Wednesday arm day. The order alternates every ISO week (see
+  // [getWorkoutForDate]): Week A (odd) triceps first, Week B (even) biceps
+  // first.
+  // ---------------------------------------------------------------------------
+  static const List<Exercise> _bicepsExercises = [
+    Exercise(
+      name: 'Preacher Curl',
+      targetMuscle: 'Biceps',
+      sets: 3,
+      reps: '8–12',
+      intensity: ExerciseIntensity.moderate,
+      primaryMuscles: ['Biceps Brachii'],
+      secondaryMuscles: ['Brachialis'],
+      targetDescription:
+          'Keep your upper arms supported and contract your biceps while curling.',
+    ),
+    Exercise(
+      name: 'Barbell Curl',
+      targetMuscle: 'Biceps',
+      sets: 2,
+      reps: '8–10',
+      intensity: ExerciseIntensity.moderate,
+      primaryMuscles: ['Biceps Brachii (Long and Short Heads)'],
+      secondaryMuscles: ['Brachialis', 'Brachioradialis (Upper Forearm)'],
+      targetDescription:
+          'Focus on bending the elbow and contracting the biceps.',
+    ),
+    Exercise(
+      name: 'Hammer Curl',
+      targetMuscle: 'Brachialis / Forearm',
+      sets: 2,
+      reps: '10–12',
+      intensity: ExerciseIntensity.moderate,
+      primaryMuscles: ['Brachialis', 'Brachioradialis (Upper Forearm)'],
+      secondaryMuscles: ['Biceps Brachii'],
+      targetDescription:
+          'Maintain a neutral grip and focus on the upper forearm and brachialis.',
+    ),
+  ];
+
+  static const List<Exercise> _tricepsExercises = [
+    Exercise(
+      name: 'Triceps Pushdown',
+      targetMuscle: 'Triceps (Lateral/Medial)',
+      sets: 3,
+      reps: '10–12',
+      intensity: ExerciseIntensity.moderate,
+      primaryMuscles: ['Triceps Lateral Head', 'Triceps Medial Head'],
+      secondaryMuscles: ['Triceps Long Head'],
+      targetDescription:
+          'Extend your elbows and focus on contracting the triceps.',
+    ),
+    Exercise(
+      name: 'Overhead Dumbbell Triceps Extension',
+      targetMuscle: 'Triceps (Long Head)',
+      sets: 2,
+      reps: '10–12',
+      intensity: ExerciseIntensity.moderate,
+      primaryMuscles: ['Triceps Long Head'],
+      secondaryMuscles: ['Triceps Lateral Head', 'Triceps Medial Head'],
+      targetDescription:
+          'Extend your elbows while keeping your upper arms stable.',
+    ),
+    Exercise(
+      name: 'Lying Dumbbell Triceps Extension',
+      targetMuscle: 'Triceps',
+      sets: 2,
+      reps: '12–15',
+      intensity: ExerciseIntensity.light,
+      primaryMuscles: ['Triceps Brachii'],
+      secondaryMuscles: ['Anconeus (Small Elbow Extensor)'],
+      targetDescription:
+          'Bend and extend your elbows while keeping your upper arms controlled.',
+    ),
+  ];
 
   static const List<DailyWorkout> weeklySchedule = [
     // -------------------------------------------------------------------------
@@ -84,22 +179,22 @@ abstract final class WorkoutSchedule {
           targetDescription:
               'Drive your elbows downward and focus on contracting your lats.',
         ),
-        // Shown in the plan as "Chest-Supported Row"; the existing name is
-        // kept so its logged history, PRs and quick-fill carry over.
+        // One-Arm Dumbbell Row, or Seated Cable Row as the alternative. The
+        // app has no exercise swaps, so both share this one entry.
         Exercise(
-          name: 'Chest-Supported Dumbbell Row',
-          targetMuscle: 'Mid Back',
+          name: 'Dumbbell Row / Seated Cable Row',
+          targetMuscle: 'Mid Back / Lats',
           sets: 3,
           reps: '8–12',
           intensity: ExerciseIntensity.moderate,
           primaryMuscles: [
+            'Latissimus Dorsi (Lats)',
             'Rhomboids (Mid Back)',
             'Middle Trapezius (Mid Traps)',
-            'Latissimus Dorsi (Lats)',
           ],
           secondaryMuscles: ['Biceps', 'Posterior Deltoids (Rear Delts)'],
           targetDescription:
-              'Pull your elbows backward and focus on the middle back and lats.',
+              'Pull your elbow back toward your hip and squeeze your lats and mid back.',
         ),
         Exercise(
           name: 'Straight-Arm Pulldown',
@@ -114,7 +209,7 @@ abstract final class WorkoutSchedule {
         ),
         Exercise(
           name: 'Wrist Curl',
-          targetMuscle: 'Forearms',
+          targetMuscle: 'Forearms (Inner)',
           sets: 2,
           reps: '12–15',
           intensity: ExerciseIntensity.light,
@@ -125,7 +220,7 @@ abstract final class WorkoutSchedule {
         ),
         Exercise(
           name: 'Reverse Wrist Curl',
-          targetMuscle: 'Forearms',
+          targetMuscle: 'Forearms (Outer)',
           sets: 2,
           reps: '12–15',
           intensity: ExerciseIntensity.light,
@@ -162,7 +257,7 @@ abstract final class WorkoutSchedule {
         ),
         Exercise(
           name: 'Flat Bench Press',
-          targetMuscle: 'Chest',
+          targetMuscle: 'Mid Chest',
           sets: 3,
           reps: '8–10',
           intensity: ExerciseIntensity.moderate,
@@ -185,7 +280,7 @@ abstract final class WorkoutSchedule {
         ),
         Exercise(
           name: 'Pec Deck Fly',
-          targetMuscle: 'Chest',
+          targetMuscle: 'Overall Chest',
           sets: 2,
           reps: '12–15',
           intensity: ExerciseIntensity.light,
@@ -196,7 +291,7 @@ abstract final class WorkoutSchedule {
         ),
         Exercise(
           name: 'Smith Machine Shoulder Press',
-          targetMuscle: 'Front / Side Delts',
+          targetMuscle: 'Front Delts',
           sets: 2,
           reps: '8–12',
           intensity: ExerciseIntensity.moderate,
@@ -225,94 +320,28 @@ abstract final class WorkoutSchedule {
     ),
 
     // -------------------------------------------------------------------------
-    // Wednesday — Biceps + Triceps (dedicated arm day)
+    // Wednesday — Biceps + Triceps (arm day, order alternates weekly)
     // -------------------------------------------------------------------------
     DailyWorkout(
       weekday: DateTime.wednesday,
       dayName: 'Wednesday',
       title: 'Biceps + Triceps',
       exercises: [
-        Exercise(
-          name: 'Preacher Curl',
-          targetMuscle: 'Biceps',
-          sets: 3,
-          reps: '8–12',
-          intensity: ExerciseIntensity.moderate,
-          primaryMuscles: ['Biceps Brachii'],
-          secondaryMuscles: ['Brachialis'],
-          targetDescription:
-              'Keep your upper arms supported and contract your biceps while curling.',
-        ),
-        Exercise(
-          name: 'Barbell Curl',
-          targetMuscle: 'Biceps',
-          sets: 2,
-          reps: '8–10',
-          intensity: ExerciseIntensity.moderate,
-          primaryMuscles: ['Biceps Brachii (Long and Short Heads)'],
-          secondaryMuscles: ['Brachialis', 'Brachioradialis (Upper Forearm)'],
-          targetDescription:
-              'Focus on bending the elbow and contracting the biceps.',
-        ),
-        Exercise(
-          name: 'Hammer Curl',
-          targetMuscle: 'Brachialis / Brachioradialis',
-          sets: 2,
-          reps: '10–12',
-          intensity: ExerciseIntensity.moderate,
-          primaryMuscles: ['Brachialis', 'Brachioradialis (Upper Forearm)'],
-          secondaryMuscles: ['Biceps Brachii'],
-          targetDescription:
-              'Maintain a neutral grip and focus on the upper forearm and brachialis.',
-        ),
-        Exercise(
-          name: 'Triceps Pushdown',
-          targetMuscle: 'Triceps',
-          sets: 3,
-          reps: '10–12',
-          intensity: ExerciseIntensity.moderate,
-          primaryMuscles: ['Triceps Lateral Head', 'Triceps Medial Head'],
-          secondaryMuscles: ['Triceps Long Head'],
-          targetDescription:
-              'Extend your elbows and focus on contracting the triceps.',
-        ),
-        // Shown in the plan as "Overhead Dumbbell Extension"; the existing
-        // name is kept so its logged history, PRs and quick-fill carry over.
-        Exercise(
-          name: 'Overhead Dumbbell Triceps Extension',
-          targetMuscle: 'Long Head Triceps',
-          sets: 2,
-          reps: '10–12',
-          intensity: ExerciseIntensity.moderate,
-          primaryMuscles: ['Triceps Long Head'],
-          secondaryMuscles: ['Triceps Lateral Head', 'Triceps Medial Head'],
-          targetDescription:
-              'Extend your elbows while keeping your upper arms stable.',
-        ),
-        Exercise(
-          name: 'Lying Dumbbell Triceps Extension',
-          targetMuscle: 'Triceps',
-          sets: 2,
-          reps: '12–15',
-          intensity: ExerciseIntensity.light,
-          primaryMuscles: ['Triceps Brachii'],
-          secondaryMuscles: ['Anconeus (Small Elbow Extensor)'],
-          targetDescription:
-              'Bend and extend your elbows while keeping your upper arms controlled.',
-        ),
+        ..._bicepsExercises,
+        ..._tricepsExercises,
         _optionalPushUps,
         _optionalPullUps,
       ],
     ),
 
     // -------------------------------------------------------------------------
-    // Thursday — Legs + Abs
+    // Thursday — Legs (legs only, no abs)
     // -------------------------------------------------------------------------
     DailyWorkout(
       weekday: DateTime.thursday,
       dayName: 'Thursday',
-      title: 'Legs + Abs',
-      previousTitles: ['Legs'],
+      title: 'Legs',
+      previousTitles: ['Legs + Abs'],
       exercises: [
         Exercise(
           name: 'Barbell Back Squat',
@@ -354,10 +383,8 @@ abstract final class WorkoutSchedule {
           targetDescription:
               'Straighten your knees and contract your quadriceps.',
         ),
-        // Shown in the plan as "Seated Leg Curl"; the existing name is kept
-        // so its logged history, PRs and quick-fill carry over.
         Exercise(
-          name: 'Seated / Lying Leg Curl',
+          name: 'Seated Leg Curl',
           targetMuscle: 'Hamstrings',
           sets: 3,
           reps: '10–15',
@@ -365,7 +392,18 @@ abstract final class WorkoutSchedule {
           primaryMuscles: ['Hamstrings'],
           secondaryMuscles: ['Gastrocnemius (Calves)'],
           targetDescription:
-              'Curl your heels downward and focus on the back of your thighs.',
+              'Curl your heels down and back, focusing on the back of your thighs.',
+        ),
+        Exercise(
+          name: 'Lying Leg Curl',
+          targetMuscle: 'Hamstrings',
+          sets: 2,
+          reps: '10–12',
+          intensity: ExerciseIntensity.moderate,
+          primaryMuscles: ['Hamstrings'],
+          secondaryMuscles: ['Gastrocnemius (Calves)'],
+          targetDescription:
+              'Curl your heels toward your glutes while keeping your hips pressed down.',
         ),
         Exercise(
           name: 'Standing Calf Raise',
@@ -378,33 +416,19 @@ abstract final class WorkoutSchedule {
           targetDescription:
               'Rise onto your toes and focus on contracting your calves.',
         ),
-        Exercise(
-          name: 'Hanging Leg Raise',
-          targetMuscle: 'Abs',
-          sets: 2,
-          reps: '10–15',
-          intensity: ExerciseIntensity.moderate,
-          primaryMuscles: ['Rectus Abdominis (Abs)'],
-          secondaryMuscles: [
-            'Hip Flexors (Iliopsoas)',
-            'Obliques (Side Abs)',
-            'Forearms (Grip)',
-          ],
-          targetDescription:
-              'Control the movement and focus on your abdominal muscles without swinging.',
-        ),
         _optionalPushUps,
         _optionalPullUps,
       ],
     ),
 
     // -------------------------------------------------------------------------
-    // Friday — Back + Rear Delts
+    // Friday — Back + Shoulders + Abs
     // -------------------------------------------------------------------------
     DailyWorkout(
       weekday: DateTime.friday,
       dayName: 'Friday',
-      title: 'Back + Rear Delts',
+      title: 'Back + Shoulders + Abs',
+      previousTitles: ['Back + Rear Delts'],
       exercises: [
         // Pull-Ups are a regular exercise on Friday, so no extra optional
         // Pull-Ups are added to this day.
@@ -420,34 +444,36 @@ abstract final class WorkoutSchedule {
           targetDescription:
               'Pull your elbows down toward your sides and focus on your lats.',
         ),
+        // Standard (not chest-supported) T-Bar Row.
         Exercise(
-          name: 'Chest-Supported T-Bar Row',
-          targetMuscle: 'Mid Back / Rhomboids',
+          name: 'T-Bar Row',
+          targetMuscle: 'Mid Back / Lats',
           sets: 3,
           reps: '8–12',
           intensity: ExerciseIntensity.moderate,
           primaryMuscles: [
+            'Latissimus Dorsi (Lats)',
             'Rhomboids (Mid Back)',
             'Middle Trapezius (Mid Traps)',
           ],
           secondaryMuscles: [
-            'Latissimus Dorsi (Lats)',
+            'Spinal Erectors (Lower Back)',
             'Biceps',
             'Posterior Deltoids (Rear Delts)',
           ],
           targetDescription:
-              'Squeeze the shoulder blades together while pulling.',
+              'Keep a flat back and row the bar toward your lower chest, squeezing your mid back.',
         ),
         Exercise(
-          name: 'Neutral-Grip Lat Pulldown',
-          targetMuscle: 'Lats',
+          name: 'Seated Dumbbell Shoulder Press',
+          targetMuscle: 'Front Delts',
           sets: 2,
-          reps: '10–12',
+          reps: '8–12',
           intensity: ExerciseIntensity.moderate,
-          primaryMuscles: ['Latissimus Dorsi (Lats)'],
-          secondaryMuscles: ['Biceps', 'Brachialis', 'Teres Major'],
+          primaryMuscles: ['Anterior Deltoids (Front Delts)'],
+          secondaryMuscles: ['Lateral Deltoids (Side Delts)', 'Triceps'],
           targetDescription:
-              'Drive your elbows down while focusing on your lats.',
+              'Press the dumbbells overhead from shoulder height with your back against the seat.',
         ),
         Exercise(
           name: 'Reverse Pec Deck',
@@ -465,7 +491,7 @@ abstract final class WorkoutSchedule {
         ),
         Exercise(
           name: 'Dumbbell Shrugs',
-          targetMuscle: 'Traps',
+          targetMuscle: 'Upper Traps',
           sets: 2,
           reps: '12–15',
           intensity: ExerciseIntensity.moderate,
@@ -474,12 +500,27 @@ abstract final class WorkoutSchedule {
           targetDescription:
               'Elevate your shoulders vertically and focus on the upper traps.',
         ),
+        Exercise(
+          name: 'Hanging Leg Raise',
+          targetMuscle: 'Abs',
+          sets: 2,
+          reps: '10–15',
+          intensity: ExerciseIntensity.moderate,
+          primaryMuscles: ['Rectus Abdominis (Abs)'],
+          secondaryMuscles: [
+            'Hip Flexors (Iliopsoas)',
+            'Obliques (Side Abs)',
+            'Forearms (Grip)',
+          ],
+          targetDescription:
+              'Control the movement and focus on your abdominal muscles without swinging.',
+        ),
         _optionalPushUps,
       ],
     ),
 
     // -------------------------------------------------------------------------
-    // Saturday — Chest + Shoulders (Lower Chest Priority)
+    // Saturday — Chest + Shoulders
     // -------------------------------------------------------------------------
     DailyWorkout(
       weekday: DateTime.saturday,
@@ -513,7 +554,7 @@ abstract final class WorkoutSchedule {
         ),
         Exercise(
           name: 'Flat Dumbbell Press',
-          targetMuscle: 'Chest',
+          targetMuscle: 'Mid Chest',
           sets: 2,
           reps: '10–12',
           intensity: ExerciseIntensity.moderate,
@@ -523,8 +564,20 @@ abstract final class WorkoutSchedule {
               'Squeeze the chest as you press the dumbbells upward.',
         ),
         Exercise(
+          name: 'Machine Shoulder Press',
+          targetMuscle: 'Front Delts',
+          sets: 2,
+          reps: '10–12',
+          intensity: ExerciseIntensity.moderate,
+          intensityNote: 'Not to failure.',
+          primaryMuscles: ['Anterior Deltoids (Front Delts)'],
+          secondaryMuscles: ['Lateral Deltoids (Side Delts)', 'Triceps'],
+          targetDescription:
+              'Press the handles overhead in a smooth path and stop a rep or two short of failure.',
+        ),
+        Exercise(
           name: 'Pec Deck Fly',
-          targetMuscle: 'Chest',
+          targetMuscle: 'Overall Chest',
           sets: 2,
           reps: '12–15',
           intensity: ExerciseIntensity.light,
@@ -546,20 +599,6 @@ abstract final class WorkoutSchedule {
           ],
           targetDescription:
               'Raise your arms out to the sides to target your side shoulders.',
-        ),
-        Exercise(
-          name: 'Reverse Pec Deck',
-          targetMuscle: 'Rear Delts',
-          sets: 2,
-          reps: '15–20',
-          intensity: ExerciseIntensity.light,
-          primaryMuscles: ['Posterior Deltoids (Rear Delts)'],
-          secondaryMuscles: [
-            'Rhomboids (Mid Back)',
-            'Middle Trapezius (Mid Traps)',
-          ],
-          targetDescription:
-              'Open your arms outward and focus on the rear shoulders.',
         ),
         _optionalPushUps,
         _optionalPullUps,
@@ -595,8 +634,45 @@ abstract final class WorkoutSchedule {
     return weeklySchedule.firstWhere((workout) => workout.weekday == normalized);
   }
 
-  /// Retrieves the scheduled [DailyWorkout] for a given [date].
+  /// Retrieves the scheduled [DailyWorkout] for a given [date]. On Wednesday
+  /// the arm day's order follows [armDayOrderFor] and carries its label.
   static DailyWorkout getWorkoutForDate(DateTime date) {
-    return getWorkoutForWeekday(date.weekday);
+    final workout = getWorkoutForWeekday(date.weekday);
+    if (workout.weekday != DateTime.wednesday) return workout;
+    final order = armDayOrderFor(date);
+    return DailyWorkout(
+      weekday: workout.weekday,
+      dayName: workout.dayName,
+      title: workout.title,
+      isRestDay: workout.isRestDay,
+      previousTitles: workout.previousTitles,
+      orderLabel: order.label,
+      exercises: [
+        if (order == ArmDayOrder.tricepsFirst) ...[
+          ..._tricepsExercises,
+          ..._bicepsExercises,
+        ] else ...[
+          ..._bicepsExercises,
+          ..._tricepsExercises,
+        ],
+        ...workout.exercises.where((e) => e.isOptional),
+      ],
+    );
+  }
+
+  /// Wednesday's order in the week of [date]: Week A (odd ISO week number)
+  /// trains triceps first, Week B (even) biceps first.
+  static ArmDayOrder armDayOrderFor(DateTime date) => isoWeekNumber(date).isOdd
+      ? ArmDayOrder.tricepsFirst
+      : ArmDayOrder.bicepsFirst;
+
+  /// ISO-8601 week number (1–53) of [date]: weeks start on Monday and week 1
+  /// is the week containing the year's first Thursday.
+  static int isoWeekNumber(DateTime date) {
+    // Calendar date in UTC, so daylight-saving changes never shift the count.
+    final day = DateTime.utc(date.year, date.month, date.day);
+    final thursday = day.add(Duration(days: DateTime.thursday - day.weekday));
+    final firstOfYear = DateTime.utc(thursday.year, 1, 1);
+    return thursday.difference(firstOfYear).inDays ~/ 7 + 1;
   }
 }

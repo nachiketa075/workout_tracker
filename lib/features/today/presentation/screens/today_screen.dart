@@ -679,6 +679,15 @@ class _TodayScreenState extends State<TodayScreen> {
                     color: AppColors.primary,
                     backgroundColor: AppColors.primaryContainer,
                   ),
+                  // Wednesday's arm day alternates its order every week.
+                  if (workout.orderLabel case final orderLabel?)
+                    StatusChip(
+                      key: const ValueKey('workout_order_label'),
+                      label: orderLabel,
+                      icon: Icons.swap_vert_rounded,
+                      color: AppColors.textSecondary,
+                      backgroundColor: AppColors.surfaceElevated,
+                    ),
                   if (totalLoggedSets > 0)
                     StatusChip(
                       label:

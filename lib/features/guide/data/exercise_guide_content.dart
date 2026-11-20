@@ -93,32 +93,35 @@ abstract final class ExerciseGuideLibrary {
         'Always pull to the front, never behind the neck.',
       ],
     ),
-    'Chest-Supported Dumbbell Row': ExerciseGuideContent(
+    'Dumbbell Row / Seated Cable Row': ExerciseGuideContent(
       overview:
-          'A row done lying face-down on an incline bench (your plan’s '
-          '“Chest-Supported Row”). The chest support takes strain off the lower '
-          'back so the mid back and lats do the work.',
+          'A row for the lats and middle back. Do it as a one-arm dumbbell row '
+          'with a hand on a bench, or as a seated cable row when the bench or '
+          'dumbbells are busy. Log both here.',
       startingPosition:
-          'Set a bench to about 30–45°. Lie chest-down with your chest at the top '
-          'of the pad and feet on the floor. Let a dumbbell hang in each hand.',
+          'Dumbbell: one knee and the same-side hand on a flat bench, back flat '
+          'and parallel to the floor, the dumbbell hanging below your shoulder. '
+          'Cable: sit tall with feet on the platform, knees soft, and hold the '
+          'handle with arms straight.',
       steps: [
-        'Pull the shoulder blades back slightly to start.',
-        'Row the dumbbells up by driving the elbows back toward your hips.',
-        'Squeeze the shoulder blades together at the top for a moment.',
-        'Lower slowly until the arms are straight and the shoulder blades spread.',
+        'Set the shoulder blade back and brace your core.',
+        'Pull the elbow back toward your hip (cable: both elbows past your '
+            'sides), keeping the torso still.',
+        'Squeeze the lats and mid back for a moment at the top.',
+        'Lower slowly until the arm is straight and the shoulder blade stretches '
+            'forward.',
       ],
       focusCues: [
-        'Feel the middle of your back squeeze between the shoulder blades.',
-        'Tuck the elbows to bring in the lats; flare them slightly for more upper '
-            'back.',
+        'Think “elbow to hip”, not “hand to chest”, to feel the lats.',
+        'Feel the middle of your back squeeze at the end of each rep.',
       ],
       commonMistakes: [
-        'Lifting the chest off the pad to heave the weight.',
-        'Shrugging the dumbbells toward the ears.',
-        'Cutting the stretch short at the bottom.',
+        'Twisting the torso to swing the dumbbell up.',
+        'Leaning far back on the cable row to move the weight.',
+        'Shrugging the shoulder toward the ear.',
       ],
       safety: [
-        'Keep your neck neutral; look at the floor, not straight ahead.',
+        'Keep your back flat and neutral; do not round to reach the weight.',
         'Choose a weight you can pause at the top.',
       ],
     ),
@@ -176,52 +179,33 @@ abstract final class ExerciseGuideLibrary {
         'Control the descent to protect the shoulders and elbows.',
       ],
     ),
-    'Chest-Supported T-Bar Row': ExerciseGuideContent(
+    'T-Bar Row': ExerciseGuideContent(
       overview:
-          'A row with the chest supported on a pad, targeting the mid back '
-          'without loading the lower back.',
+          'A standing, bent-over row with one end of a loaded bar (or a T-bar '
+          'machine without a chest pad). It builds the mid back and lats, and '
+          'your lower back works to hold the position.',
       startingPosition:
-          'Lie chest-down on the pad with feet secure and grip the handles, arms '
-          'straight.',
+          'Straddle the bar with feet shoulder-width apart. Hinge at the hips '
+          'with knees bent until your torso is about 45° to the floor, back flat, '
+          'and grip the handle with arms straight.',
       steps: [
-        'Set the shoulder blades back.',
-        'Row the handles toward your lower chest by driving the elbows back.',
-        'Squeeze the shoulder blades together.',
-        'Lower slowly to a full stretch.',
+        'Brace your core and set the shoulder blades back.',
+        'Row the handle toward your lower chest by driving the elbows back.',
+        'Squeeze the shoulder blades together at the top.',
+        'Lower under control to a full stretch without losing the hinge.',
       ],
       focusCues: [
-        'Squeeze the middle of your back at the top of every rep.',
+        'Keep your chest proud so the mid back, not the arms, does the work.',
+        'Hold the same torso angle from the first rep to the last.',
       ],
       commonMistakes: [
-        'Lifting the chest off the pad.',
-        'Shrugging the shoulders toward the ears.',
+        'Standing up more with each rep to heave the weight.',
+        'Rounding the lower back.',
+        'Jerking the bar instead of pulling smoothly.',
       ],
       safety: [
-        'Keep your neck neutral.',
-        'Use a load you can control without jerking.',
-      ],
-    ),
-    'Neutral-Grip Lat Pulldown': ExerciseGuideContent(
-      overview:
-          'A pulldown with a palms-facing grip that lets the elbows drive '
-          'straight down for a strong lat contraction.',
-      startingPosition:
-          'Sit with thighs under the pad and hold a neutral (V or parallel) handle '
-          'with arms straight.',
-      steps: [
-        'Pull the shoulders down.',
-        'Pull the handle to your upper chest, driving the elbows down.',
-        'Return slowly to a full stretch.',
-      ],
-      focusCues: [
-        'Feel the lats; keep the chest up toward the handle.',
-      ],
-      commonMistakes: [
-        'Leaning back excessively.',
-        'Shrugging at the top of the movement.',
-      ],
-      safety: [
-        'Control the return; don’t let the stack pull you up.',
+        'Keep a flat back and braced core; lower the weight if your back rounds.',
+        'Use plates small enough for a full range of motion.',
       ],
     ),
     'Dumbbell Shrugs': ExerciseGuideContent(
@@ -528,6 +512,61 @@ abstract final class ExerciseGuideLibrary {
         'Keep the ribs down and the core braced.',
       ],
     ),
+    'Seated Dumbbell Shoulder Press': ExerciseGuideContent(
+      overview:
+          'An overhead press with dumbbells on an upright bench. It mainly trains '
+          'the front delts, with the side delts and triceps helping, and each arm '
+          'has to work on its own.',
+      startingPosition:
+          'Set the bench upright or nearly upright. Sit with your back against the '
+          'pad, feet flat, and hold the dumbbells at shoulder height with palms '
+          'facing forward.',
+      steps: [
+        'Brace your core and keep your back against the pad.',
+        'Press the dumbbells up until the arms are nearly straight.',
+        'Lower them under control back to shoulder height.',
+      ],
+      focusCues: [
+        'Feel the front of the shoulders drive the weight up.',
+        'Keep the forearms vertical under the dumbbells.',
+      ],
+      commonMistakes: [
+        'Arching the lower back away from the pad.',
+        'Clanking the dumbbells together at the top.',
+        'Cutting the range short at the bottom.',
+      ],
+      safety: [
+        'Get the dumbbells to shoulder height one at a time, using your knees.',
+        'Choose a weight you can lower slowly.',
+      ],
+    ),
+    'Machine Shoulder Press': ExerciseGuideContent(
+      overview:
+          'An overhead press on a guided machine. It trains the front delts with '
+          'help from the side delts and triceps. Your plan keeps it moderate: stop '
+          'a rep or two before failure.',
+      startingPosition:
+          'Adjust the seat so the handles start at about shoulder height. Sit with '
+          'your back against the pad and feet flat.',
+      steps: [
+        'Grip the handles and brace your core.',
+        'Press up in a smooth path until the arms are nearly straight.',
+        'Lower under control until the handles are back at shoulder height.',
+      ],
+      focusCues: [
+        'Feel the front of the shoulders do the pressing.',
+        'Finish each set with a rep or two still in reserve.',
+      ],
+      commonMistakes: [
+        'Pushing to failure when the plan says moderate.',
+        'Arching the lower back to finish a rep.',
+        'Letting the weight stack crash between reps.',
+      ],
+      safety: [
+        'Set the seat height before loading the machine.',
+        'Keep the ribs down and the core braced.',
+      ],
+    ),
     'Dumbbell Lateral Raise': ExerciseGuideContent(
       overview:
           'The main exercise for the side delts, which give your shoulders width.',
@@ -769,10 +808,11 @@ abstract final class ExerciseGuideLibrary {
         'Use a controlled tempo; reduce the load if your knees hurt.',
       ],
     ),
-    'Seated / Lying Leg Curl': ExerciseGuideContent(
+    'Seated Leg Curl': ExerciseGuideContent(
       overview:
-          'A machine exercise that isolates the hamstrings by bending the knee. '
-          'Your plan uses the seated version.',
+          'A seated machine exercise that isolates the hamstrings by bending the '
+          'knee. The seated position trains them with the hips bent, where they '
+          'are under a good stretch.',
       startingPosition:
           'Sit with your knees lined up with the pivot, the thigh pad snug on '
           'your thighs and the lower pad behind your ankles.',
@@ -790,6 +830,32 @@ abstract final class ExerciseGuideLibrary {
       ],
       safety: [
         'Adjust the machine to your leg length before starting.',
+      ],
+    ),
+    'Lying Leg Curl': ExerciseGuideContent(
+      overview:
+          'A face-down machine curl that isolates the hamstrings with the hips '
+          'straight, complementing the seated version earlier in the workout.',
+      startingPosition:
+          'Lie face down with your knees just off the edge of the pad, lined up '
+          'with the pivot, and the roller resting just above your heels. Hold the '
+          'handles.',
+      steps: [
+        'Keep your hips pressed into the pad.',
+        'Curl your heels toward your glutes as far as possible.',
+        'Squeeze the hamstrings at the top.',
+        'Lower slowly until the legs are nearly straight.',
+      ],
+      focusCues: [
+        'Feel the back of the thighs, not the lower back.',
+      ],
+      commonMistakes: [
+        'Lifting the hips off the pad to finish the rep.',
+        'Dropping the weight quickly on the way down.',
+      ],
+      safety: [
+        'Adjust the roller and pivot to your leg length before starting.',
+        'Use a weight you can lower under control.',
       ],
     ),
     'Standing Calf Raise': ExerciseGuideContent(

@@ -56,7 +56,8 @@ void main() {
       );
 
       expect(find.text('Lat Pulldown'), findsOneWidget);
-      expect(find.text('Chest-Supported Dumbbell Row'), findsOneWidget);
+      expect(find.text('Dumbbell Row / Seated Cable Row'), findsOneWidget);
+      expect(find.text('Chest-Supported Dumbbell Row'), findsNothing);
       expect(find.text('Seated Row'), findsNothing);
       expect(find.text('Straight-Arm Pulldown'), findsOneWidget);
       expect(find.text('Wrist Curl'), findsOneWidget);
@@ -341,8 +342,41 @@ void main() {
       expect(find.text('Workout Completed ✓'), findsOneWidget);
       final session =
           InMemoryWorkoutSessionRepository.instance.getAllSessions().single;
-      expect(session.workoutName, 'Legs + Abs');
+      expect(session.workoutName, 'Legs');
       expect(session.exerciseSets['Push-Ups']!.single.reps, 12);
+    });
+
+    testWidgets('Wednesday shows the week\'s arm-day order and label',
+        (WidgetTester tester) async {
+      // Phone width, so exercise cards are in a single column.
+      tester.view.physicalSize = const Size(400, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+
+      // 2026-11-18 is in ISO week 47 (odd): Week A, triceps first.
+      await tester.pumpWidget(
+          createTestSubject(selectedDate: DateTime(2026, 11, 18)));
+      await tester.pumpAndSettle();
+      expect(find.text('Biceps + Triceps'), findsOneWidget);
+      expect(find.text('Week A – Triceps first'), findsOneWidget);
+      expect(top('Triceps Pushdown'), lessThan(top('Preacher Curl')));
+      expect(top('Lying Dumbbell Triceps Extension'),
+          lessThan(top('Preacher Curl')));
+
+      // 2026-11-25 is in ISO week 48 (even): Week B, biceps first.
+      await tester.pumpWidget(
+          createTestSubject(selectedDate: DateTime(2026, 11, 25)));
+      await tester.pumpAndSettle();
+      expect(find.text('Week B – Biceps first'), findsOneWidget);
+      expect(top('Hammer Curl'), lessThan(top('Triceps Pushdown')));
+      expect(top('Preacher Curl'), lessThan(top('Triceps Pushdown')));
+
+      // Other days have a fixed order and no label.
+      await tester.pumpWidget(
+          createTestSubject(selectedDate: DateTime(2026, 11, 23)));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('workout_order_label')), findsNothing);
     });
 
     testWidgets('Sunday is a rest day with only optional extras',
@@ -366,14 +400,14 @@ void main() {
     });
 
     testWidgets(
-        'Thursday comparisons still find sessions saved under the old "Legs" title',
+        'Thursday comparisons still find sessions saved under the old "Legs + Abs" title',
         (WidgetTester tester) async {
       InMemoryWorkoutSessionRepository.instance.saveSession(
         WorkoutSession(
           id: 'thu-prev',
           date: DateTime(2026, 11, 5),
           weekday: DateTime.thursday,
-          workoutName: 'Legs',
+          workoutName: 'Legs + Abs',
           exerciseSets: {
             'Barbell Back Squat': const [
               WorkoutSet(
@@ -393,7 +427,7 @@ void main() {
       await tester.pumpWidget(createTestSubject(selectedDate: thursday));
       await tester.pumpAndSettle();
 
-      expect(find.text('Legs + Abs'), findsOneWidget);
+      expect(find.text('Legs'), findsOneWidget);
       expect(find.text('90 kg × 6 (1 set)'), findsOneWidget);
     });
 
@@ -404,7 +438,7 @@ void main() {
       await tester.pumpWidget(createTestSubject(selectedDate: thursday));
       await tester.pumpAndSettle();
 
-      expect(find.text('Legs + Abs'), findsOneWidget);
+      expect(find.text('Legs'), findsOneWidget);
       expect(find.text('TODAY'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('prev_day_button')));
@@ -417,7 +451,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('jump_today_button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Legs + Abs'), findsOneWidget);
+      expect(find.text('Legs'), findsOneWidget);
       expect(find.text('TODAY'), findsOneWidget);
     });
 
