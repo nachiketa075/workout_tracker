@@ -4,6 +4,8 @@ import 'package:workout_tracker/core/theme/app_theme.dart';
 import 'package:workout_tracker/features/achievements/data/in_memory_achievement_repository.dart';
 import 'package:workout_tracker/features/logging/data/in_memory_log_repository.dart';
 import 'package:workout_tracker/features/logging/domain/models/workout_set.dart';
+import 'package:workout_tracker/features/logging/domain/services/rest_timer.dart';
+import 'package:workout_tracker/features/logging/presentation/screens/exercise_logging_screen.dart';
 import 'package:workout_tracker/features/today/data/in_memory_bodyweight_repository.dart';
 import 'package:workout_tracker/features/today/presentation/screens/today_screen.dart';
 import 'package:workout_tracker/features/today/presentation/widgets/exercise_card.dart';
@@ -34,8 +36,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Back + Forearms'), findsOneWidget);
-      // 6 exercises + 2 daily optional extras.
-      expect(find.text('8 exercises'), findsOneWidget);
+      // Optional extras are not listed until they are added.
+      expect(find.text('6 exercises'), findsOneWidget);
       expect(find.textContaining('Monday'), findsOneWidget);
 
       // Deadlift is the first card.
@@ -63,12 +65,17 @@ void main() {
       expect(find.text('Wrist Curl'), findsOneWidget);
       expect(find.text('Reverse Wrist Curl'), findsOneWidget);
 
-      // Daily optional exercises, each shown once and tagged OPTIONAL.
-      expect(find.text('Push-Ups'), findsOneWidget);
-      expect(find.text('Pull-Ups'), findsOneWidget);
-      expect(find.text('OPTIONAL'), findsNWidgets(2));
-      expect(find.text('Suggested: 1 Set × 10–15 Reps'), findsOneWidget);
-      expect(find.text('Suggested: 1 Set × 3–5 Reps'), findsOneWidget);
+      // Daily optional extras are offered as "add" buttons, not as cards.
+      expect(find.text('OPTIONAL'), findsNothing);
+      expect(find.text('Suggested: 1 Set × 10–15 Reps'), findsNothing);
+      expect(find.byKey(const ValueKey('add_extra_Push-Ups')), findsOneWidget);
+      expect(find.byKey(const ValueKey('add_extra_Pull-Ups')), findsOneWidget);
+      expect(
+        tester
+            .widgetList<ExerciseCard>(find.byType(ExerciseCard))
+            .map((c) => c.exercise.name),
+        isNot(anyOf(contains('Push-Ups'), contains('Pull-Ups'))),
+      );
     });
 
     testWidgets(
@@ -79,7 +86,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Chest + Shoulders'), findsOneWidget);
-      expect(find.text('8 exercises'), findsOneWidget);
+      expect(find.text('6 exercises'), findsOneWidget);
       expect(find.text('Incline Dumbbell Press'), findsOneWidget);
       expect(find.text('Incline Smith Machine Press'), findsNothing);
       expect(find.text('Flat Bench Press'), findsOneWidget);
@@ -94,18 +101,17 @@ void main() {
         findsOneWidget,
       );
 
-      // Intensity tags: 1 heavy, 3 moderate (incl. none optional), 2 light,
-      // plus the two optional extras (moderate).
+      // Intensity tags: 1 heavy, 3 moderate, 2 light (optional extras are
+      // not listed until added).
       expect(find.text('HEAVY'), findsOneWidget);
-      expect(find.text('MODERATE'), findsNWidgets(5));
+      expect(find.text('MODERATE'), findsNWidgets(3));
       expect(find.text('LIGHT'), findsNWidgets(2));
       expect(
         find.text('SECONDARY: Anterior Deltoids (Front Delts), Triceps'),
         findsWidgets,
       );
 
-      // Only the two daily optional exercises are tagged OPTIONAL.
-      expect(find.text('OPTIONAL'), findsNWidgets(2));
+      expect(find.text('OPTIONAL'), findsNothing);
     });
 
     testWidgets(
@@ -379,7 +385,7 @@ void main() {
       expect(find.byKey(const ValueKey('workout_order_label')), findsNothing);
     });
 
-    testWidgets('Sunday is a rest day with only optional extras',
+    testWidgets('Sunday is a rest day; optional extras are added manually',
         (WidgetTester tester) async {
       final sunday = DateTime(2026, 11, 15);
       await tester.pumpWidget(createTestSubject(selectedDate: sunday));
@@ -388,15 +394,109 @@ void main() {
       expect(find.text('Complete Rest'), findsOneWidget);
       expect(find.text('Rest day'), findsOneWidget);
       expect(find.text('Recovery day'), findsOneWidget);
-      expect(find.text('OPTIONAL EXTRAS'), findsOneWidget);
       expect(find.text("TODAY'S WORKOUT"), findsNothing);
-      expect(find.text('OPTIONAL'), findsNWidgets(2));
+      // Nothing is listed until an extra is added.
+      expect(find.byType(ExerciseCard), findsNothing);
+      expect(find.byKey(const ValueKey('add_extra_Push-Ups')), findsOneWidget);
+      expect(find.byKey(const ValueKey('add_extra_Pull-Ups')), findsOneWidget);
+    });
 
-      final cards = tester
+    group('Optional extras are added manually', () {
+      Future<void> logSet(WidgetTester tester, String reps) async {
+        expect(find.byType(ExerciseLoggingScreen), findsOneWidget);
+        await tester.enterText(
+            find.byKey(const ValueKey('weight_input')), '0');
+        await tester.enterText(
+            find.byKey(const ValueKey('total_reps_input')), reps);
+        await tester.enterText(
+            find.byKey(const ValueKey('easy_reps_input')), reps);
+        await tester.enterText(
+            find.byKey(const ValueKey('medium_reps_input')), '0');
+        await tester.enterText(
+            find.byKey(const ValueKey('hard_reps_input')), '0');
+        await tester.pump();
+        final add = find.text('Add Set');
+        await tester.ensureVisible(add);
+        await tester.tap(add);
+        await tester.pump();
+        RestTimer.instance.resetForTest();
+        final back = find.byIcon(Icons.arrow_back_rounded);
+        await tester.ensureVisible(back);
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> tapKey(WidgetTester tester, String key) async {
+        await tester.ensureVisible(find.byKey(ValueKey(key)));
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+      }
+
+      List<String> listed(WidgetTester tester) => tester
           .widgetList<ExerciseCard>(find.byType(ExerciseCard))
-          .map((c) => c.exercise);
-      expect(cards.map((e) => e.name), ['Push-Ups', 'Pull-Ups']);
-      expect(cards.every((e) => e.isOptional), isTrue);
+          .map((c) => c.exercise.name)
+          .toList();
+
+      tearDown(() => RestTimer.instance.resetForTest());
+
+      testWidgets('adding Push-Ups today lists them and saves them',
+          (WidgetTester tester) async {
+        await tester.pumpWidget(
+            createTestSubject(selectedDate: DateTime(2026, 11, 12)));
+        await tester.pumpAndSettle();
+        expect(listed(tester), isNot(contains('Push-Ups')));
+
+        await tapKey(tester, 'add_extra_Push-Ups');
+        await logSet(tester, '15');
+
+        expect(listed(tester).last, 'Push-Ups');
+        expect(find.text('7 exercises'), findsOneWidget);
+        expect(find.byKey(const ValueKey('add_extra_Push-Ups')), findsNothing);
+        expect(
+            find.byKey(const ValueKey('add_extra_Pull-Ups')), findsOneWidget);
+
+        final complete =
+            find.widgetWithText(ElevatedButton, 'Complete Workout');
+        await tester.ensureVisible(complete);
+        await tester.tap(complete);
+        await tester.pumpAndSettle();
+        final session =
+            InMemoryWorkoutSessionRepository.instance.getAllSessions().single;
+        expect(session.exerciseSets['Push-Ups']!.single.reps, 15);
+      });
+
+      testWidgets('Friday offers Push-Ups only; its Pull-Ups are listed',
+          (WidgetTester tester) async {
+        await tester.pumpWidget(
+            createTestSubject(selectedDate: DateTime(2026, 11, 13)));
+        await tester.pumpAndSettle();
+        expect(listed(tester).first, 'Pull-Ups');
+        expect(find.byKey(const ValueKey('add_extra_Push-Ups')), findsOneWidget);
+        expect(find.byKey(const ValueKey('add_extra_Pull-Ups')), findsNothing);
+      });
+
+      testWidgets('adding Pull-Ups to a past day saves them on that day',
+          (WidgetTester tester) async {
+        await tester.pumpWidget(
+            createTestSubject(selectedDate: DateTime(2026, 11, 12)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('prev_day_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('YESTERDAY'), findsOneWidget);
+
+        await tapKey(tester, 'add_extra_Pull-Ups');
+        expect(find.byKey(const ValueKey('editing_past_chip')), findsOneWidget);
+        await logSet(tester, '8');
+
+        final session = InMemoryWorkoutSessionRepository.instance
+            .getAllSessions()
+            .single;
+        expect(session.date, DateTime(2026, 11, 11));
+        expect(session.exerciseSets['Pull-Ups']!.single.reps, 8);
+        expect(listed(tester), contains('Pull-Ups'));
+        expect(InMemoryLogRepository.instance.getAllSets(), isEmpty,
+            reason: "today's sets are untouched");
+      });
     });
 
     testWidgets(

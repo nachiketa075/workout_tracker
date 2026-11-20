@@ -64,7 +64,9 @@ void main() {
         expect(find.text('TODAY'), findsOneWidget);
         expect(find.text('Wednesday, Nov 11'), findsOneWidget);
         expect(find.text('Biceps + Triceps'), findsOneWidget);
-        expect(find.text('8 exercises'), findsOneWidget);
+        // Optional extras are added manually, so 6 are listed.
+        expect(find.text('6 exercises'), findsOneWidget);
+        expect(find.byKey(const ValueKey('add_extras_card')), findsOneWidget);
         expect(find.text("Today's check-in"), findsOneWidget);
         expect(find.text("TODAY'S WORKOUT"), findsOneWidget);
         expect(find.text('01'), findsOneWidget);

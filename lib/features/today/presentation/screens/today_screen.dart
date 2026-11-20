@@ -7,6 +7,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/mobile_page_container.dart';
 import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_card.dart';
+import '../../../../core/widgets/selectable_chip.dart';
 import '../../../../core/widgets/screen_top_header.dart';
 import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/status_chip.dart';
@@ -433,11 +434,11 @@ class _TodayScreenState extends State<TodayScreen> {
 
   Widget _buildExerciseCard(
     int index,
+    Exercise exercise,
     DailyWorkout workout,
     DateTime date,
     WorkoutSession? pastSession,
   ) {
-    final exercise = workout.exercises[index];
     final loggedSetCount = _isToday
         ? InMemoryLogRepository.instance
             .getSetsForExercise(exercise.name)
@@ -493,9 +494,27 @@ class _TodayScreenState extends State<TodayScreen> {
     final int totalPrCount =
         InMemoryAchievementRepository.instance.getAllAchievements().length;
 
+    // Optional extras (Push-Ups, Pull-Ups) are not listed by default: they
+    // are added from the "Optional extras" card on days they are done, and
+    // listed once they have sets for this day.
+    bool isLogged(Exercise exercise) =>
+        (_isToday &&
+            InMemoryLogRepository.instance
+                .getSetsForExercise(exercise.name)
+                .isNotEmpty) ||
+        _setsForPastExercise(pastSession, exercise.name).isNotEmpty;
+    final exercises = [
+      for (final exercise in workout.exercises)
+        if (!exercise.isOptional || isLogged(exercise)) exercise,
+    ];
+    final addableExtras = [
+      for (final exercise in workout.exercises)
+        if (exercise.isOptional && !isLogged(exercise)) exercise,
+    ];
+
     final int totalLoggedSets = _isToday
         ? (InMemoryLogRepository.instance.getAllSets().isNotEmpty
-            ? workout.exercises.fold<int>(
+            ? exercises.fold<int>(
                 0,
                 (sum, ex) =>
                     sum +
@@ -508,20 +527,20 @@ class _TodayScreenState extends State<TodayScreen> {
 
     final int completedExerciseCount = _isToday
         ? (InMemoryLogRepository.instance.getAllSets().isNotEmpty
-            ? workout.exercises
+            ? exercises
                 .where(
                   (ex) => InMemoryLogRepository.instance
                       .getSetsForExercise(ex.name)
                       .isNotEmpty,
                 )
                 .length
-            : workout.exercises
+            : exercises
                 .where(
                   (ex) =>
                       _setsForPastExercise(pastSession, ex.name).isNotEmpty,
                 )
                 .length)
-        : workout.exercises
+        : exercises
             .where(
               (ex) =>
                   _setsForPastExercise(pastSession, ex.name).isNotEmpty,
@@ -675,7 +694,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   StatusChip(
                     label: workout.isRestDay
                         ? 'Rest day'
-                        : '${workout.exerciseCount} exercises',
+                        : '${exercises.length} exercises',
                     color: AppColors.primary,
                     backgroundColor: AppColors.primaryContainer,
                   ),
@@ -691,7 +710,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   if (totalLoggedSets > 0)
                     StatusChip(
                       label:
-                          '$completedExerciseCount/${workout.exerciseCount} done · $totalLoggedSets ${totalLoggedSets == 1 ? 'set' : 'sets'}',
+                          '$completedExerciseCount/${exercises.length} done · $totalLoggedSets ${totalLoggedSets == 1 ? 'set' : 'sets'}',
                       icon: Icons.check_circle_rounded,
                       color: AppColors.success,
                       backgroundColor: AppColors.successContainer,
@@ -724,22 +743,24 @@ class _TodayScreenState extends State<TodayScreen> {
                 const SizedBox(height: AppTokens.space2xl),
               ],
 
-              // Workout Section Header
-              SectionHeader(
-                title: workout.isRestDay
-                    ? 'OPTIONAL EXTRAS'
-                    : (_isToday
-                        ? "TODAY'S WORKOUT"
-                        : (_isYesterday
-                            ? "YESTERDAY'S WORKOUT"
-                            : "WORKOUT ON ${_months[_activeDate.month - 1].toUpperCase()} ${_activeDate.day}")),
-                useMicroLabel: true,
-                trailingText: isCompleted
-                    ? 'Completed'
-                    : (completedExerciseCount > 0
-                        ? '$completedExerciseCount/${workout.exerciseCount} logged'
-                        : null),
-              ),
+              // Workout Section Header (a rest day lists nothing until an
+              // optional extra is added).
+              if (exercises.isNotEmpty)
+                SectionHeader(
+                  title: workout.isRestDay
+                      ? 'OPTIONAL EXTRAS'
+                      : (_isToday
+                          ? "TODAY'S WORKOUT"
+                          : (_isYesterday
+                              ? "YESTERDAY'S WORKOUT"
+                              : "WORKOUT ON ${_months[_activeDate.month - 1].toUpperCase()} ${_activeDate.day}")),
+                  useMicroLabel: true,
+                  trailingText: isCompleted
+                      ? 'Completed'
+                      : (completedExerciseCount > 0
+                          ? '$completedExerciseCount/${exercises.length} logged'
+                          : null),
+                ),
 
               // Responsive Exercise Card List (1-column on phones, 2-column on wide screens)
               LayoutBuilder(
@@ -748,29 +769,29 @@ class _TodayScreenState extends State<TodayScreen> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        for (var i = 0; i < workout.exercises.length; i++)
+                        for (var i = 0; i < exercises.length; i++)
                           _buildExerciseCard(
-                              i, workout, date, pastSession),
+                              i, exercises[i], workout, date, pastSession),
                       ],
                     );
                   }
 
                   final rows = <Widget>[];
-                  for (var i = 0; i < workout.exercises.length; i += 2) {
-                    final hasSecond = i + 1 < workout.exercises.length;
+                  for (var i = 0; i < exercises.length; i += 2) {
+                    final hasSecond = i + 1 < exercises.length;
                     rows.add(
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
                             child: _buildExerciseCard(
-                                i, workout, date, pastSession),
+                                i, exercises[i], workout, date, pastSession),
                           ),
                           const SizedBox(width: AppTokens.spaceMd),
                           Expanded(
                             child: hasSecond
-                                ? _buildExerciseCard(
-                                    i + 1, workout, date, pastSession)
+                                ? _buildExerciseCard(i + 1, exercises[i + 1],
+                                    workout, date, pastSession)
                                 : const SizedBox.shrink(),
                           ),
                         ],
@@ -780,6 +801,18 @@ class _TodayScreenState extends State<TodayScreen> {
                   return Column(children: rows);
                 },
               ),
+
+              if (addableExtras.isNotEmpty) ...[
+                const SizedBox(height: AppTokens.spaceSm),
+                _AddExtrasCard(
+                  extras: addableExtras,
+                  onAdd: (exercise) => _isToday
+                      ? _openExerciseLogging(exercise)
+                      : _openPastExerciseLogging(
+                          exercise, workout, pastSession),
+                ),
+                const SizedBox(height: AppTokens.spaceLg),
+              ],
 
               const SizedBox(height: AppTokens.spaceSm),
 
@@ -844,6 +877,50 @@ class _TodayScreenState extends State<TodayScreen> {
   }
 }
 
+/// Adds an optional extra (Push-Ups, Pull-Ups) to the shown day: they are
+/// not listed by default, only on days they are done.
+class _AddExtrasCard extends StatelessWidget {
+  const _AddExtrasCard({required this.extras, required this.onAdd});
+
+  final List<Exercise> extras;
+  final ValueChanged<Exercise> onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    return PremiumCard(
+      key: const ValueKey('add_extras_card'),
+      hasShadow: true,
+      padding: AppTokens.compactCardPadding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Optional extras', style: AppTypography.titleSmall),
+          const SizedBox(height: 2),
+          Text(
+            'Add them only on days you do them.',
+            style: AppTypography.bodySmall,
+          ),
+          const SizedBox(height: AppTokens.spaceSm),
+          Wrap(
+            spacing: AppTokens.spaceSm,
+            runSpacing: AppTokens.spaceSm,
+            children: [
+              for (final exercise in extras)
+                SelectableChip(
+                  key: ValueKey('add_extra_${exercise.name}'),
+                  label: exercise.name,
+                  icon: Icons.add_rounded,
+                  selected: false,
+                  onTap: () => onAdd(exercise),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Rest-day guidance shown instead of a compulsory workout.
 class _RestDayCard extends StatelessWidget {
   const _RestDayCard();
@@ -852,7 +929,7 @@ class _RestDayCard extends StatelessWidget {
     'No compulsory weight training today.',
     'Prioritise sleep and recovery.',
     'Optional: light walking and mobility work.',
-    'The exercises below are optional extras. Skip them freely.',
+    'Optional: add push-ups or pull-ups below if you do them.',
   ];
 
   @override
