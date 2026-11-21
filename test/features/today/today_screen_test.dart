@@ -465,14 +465,21 @@ void main() {
         expect(session.exerciseSets['Push-Ups']!.single.reps, 15);
       });
 
-      testWidgets('Friday offers Push-Ups only; its Pull-Ups are listed',
+      testWidgets('Friday lists only its four back exercises, both extras free',
           (WidgetTester tester) async {
         await tester.pumpWidget(
             createTestSubject(selectedDate: DateTime(2026, 11, 13)));
         await tester.pumpAndSettle();
-        expect(listed(tester).first, 'Pull-Ups');
+        expect(find.text('Back + Rear Delts'), findsOneWidget);
+        expect(listed(tester), [
+          'Lat Pulldown',
+          'T-Bar Row',
+          'Reverse Pec Deck',
+          'Dumbbell Shrugs',
+        ]);
+        expect(find.text('4 exercises'), findsOneWidget);
         expect(find.byKey(const ValueKey('add_extra_Push-Ups')), findsOneWidget);
-        expect(find.byKey(const ValueKey('add_extra_Pull-Ups')), findsNothing);
+        expect(find.byKey(const ValueKey('add_extra_Pull-Ups')), findsOneWidget);
       });
 
       testWidgets('adding Pull-Ups to a past day saves them on that day',

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workout_tracker/features/guide/data/muscle_atlas.dart';
+import 'package:workout_tracker/features/guide/domain/muscle_group.dart';
 import 'package:workout_tracker/features/workouts/data/workout_schedule.dart';
 import 'package:workout_tracker/features/workouts/domain/models/exercise_intensity.dart';
 
@@ -31,7 +32,7 @@ void main() {
           (2, 'Tuesday', 'Chest + Shoulders', false),
           (3, 'Wednesday', 'Biceps + Triceps', false),
           (4, 'Thursday', 'Legs', false),
-          (5, 'Friday', 'Back + Shoulders + Abs', false),
+          (5, 'Friday', 'Back + Rear Delts', false),
           (6, 'Saturday', 'Chest + Shoulders', false),
           (7, 'Sunday', 'Complete Rest', true),
         ],
@@ -43,7 +44,7 @@ void main() {
       expect(WorkoutSchedule.getWorkoutForWeekday(4).previousTitles,
           ['Legs + Abs']);
       expect(WorkoutSchedule.getWorkoutForWeekday(5).previousTitles,
-          ['Back + Rear Delts']);
+          ['Back + Shoulders + Abs']);
     });
 
     test('getWorkoutForDate selects correctly based on date weekday', () {
@@ -52,6 +53,8 @@ void main() {
           'Back + Forearms');
       expect(WorkoutSchedule.getWorkoutForDate(DateTime(2026, 11, 12)).title,
           'Legs');
+      expect(WorkoutSchedule.getWorkoutForDate(DateTime(2026, 11, 13)).title,
+          'Back + Rear Delts');
       expect(WorkoutSchedule.getWorkoutForDate(DateTime(2026, 11, 15)).title,
           'Complete Rest');
     });
@@ -116,33 +119,45 @@ void main() {
       expect(legPress.isOptional, isFalse);
     });
 
-    test('Friday — Back + Shoulders + Abs with compulsory Pull-Ups', () {
+    test('Friday — Back + Rear Delts: no shoulder press, no abs', () {
       expect(_plan(5), [
-        ('Pull-Ups', 3, '6–10', _m),
+        ('Lat Pulldown', 3, '8–12', _m),
         ('T-Bar Row', 3, '8–12', _m),
-        ('Seated Dumbbell Shoulder Press', 2, '8–12', _m),
         ('Reverse Pec Deck', 3, '12–20', _l),
         ('Dumbbell Shrugs', 2, '12–15', _m),
-        ('Hanging Leg Raise', 2, '10–15', _m),
       ]);
       final friday = WorkoutSchedule.getWorkoutForWeekday(5).exercises;
-      expect(friday.first.isOptional, isFalse, reason: 'Pull-Ups compulsory');
-      expect(friday.singleWhere((e) => e.name == 'Hanging Leg Raise').targetMuscle,
-          'Abs');
+      expect(
+        friday.map((e) => e.name),
+        everyElement(isNot(contains('Shoulder Press'))),
+        reason: 'Friday presses nothing overhead',
+      );
+      expect(
+        friday.where((e) => !e.isOptional).map((e) => e.name),
+        isNot(contains('Pull-Ups')),
+        reason: 'Pull-Ups are an optional extra, never compulsory',
+      );
+      // Monday and Friday share one Lat Pulldown definition.
+      expect(
+        friday.first,
+        WorkoutSchedule.getWorkoutForWeekday(1)
+            .exercises
+            .singleWhere((e) => e.name == 'Lat Pulldown'),
+      );
     });
 
-    test('Saturday — Chest + Shoulders with Machine Shoulder Press', () {
+    test('Saturday — Chest + Shoulders with Dumbbell Shoulder Press', () {
       expect(_plan(6), [
         ('Incline Bench Press', 3, '8–10', _m),
         ('Decline Dumbbell Press', 3, '8–12', _m),
         ('Flat Dumbbell Press', 2, '10–12', _m),
-        ('Machine Shoulder Press', 2, '10–12', _m),
+        ('Dumbbell Shoulder Press', 2, '10–12', _m),
         ('Pec Deck Fly', 2, '12–15', _l),
         ('Dumbbell Lateral Raise', 3, '12–20', _l),
       ]);
       final press = WorkoutSchedule.getWorkoutForWeekday(6)
           .exercises
-          .singleWhere((e) => e.name == 'Machine Shoulder Press');
+          .singleWhere((e) => e.name == 'Dumbbell Shoulder Press');
       expect(press.intensityNote, contains('Not to failure'));
       expect(
         WorkoutSchedule.getWorkoutForWeekday(6).exercises.map((e) => e.name),
@@ -173,9 +188,41 @@ void main() {
         'Seated / Lying Leg Curl',
         'Lying Leg Curl',
         'Standing Calf Raise',
+        'Seated Dumbbell Shoulder Press',
+        'Machine Shoulder Press',
+        'Hanging Leg Raise',
       ]) {
         expect(names, isNot(contains(removed)), reason: removed);
       }
+    });
+
+    test('the plan trains no abs', () {
+      for (final day in WorkoutSchedule.weeklySchedule) {
+        for (final e in day.exercises) {
+          final where = '${day.dayName} ${e.name}';
+          expect(e.targetMuscle, isNot(contains('Abs')), reason: where);
+          expect(
+            [
+              for (final label in e.primaryMuscles)
+                MuscleAtlas.targetFor(label)?.group,
+            ],
+            isNot(contains(MuscleGroupId.absCore)),
+            reason: where,
+          );
+        }
+      }
+    });
+
+    test('shoulder pressing alternates Smith (Tue) and dumbbells (Sat)', () {
+      final pressDays = {
+        for (final day in WorkoutSchedule.weeklySchedule)
+          for (final e in day.exercises)
+            if (e.name.contains('Shoulder Press')) day.dayName: e.name,
+      };
+      expect(pressDays, {
+        'Tuesday': 'Smith Machine Shoulder Press',
+        'Saturday': 'Dumbbell Shoulder Press',
+      });
     });
 
     test('target muscles match the plan', () {
@@ -195,10 +242,11 @@ void main() {
       expect(target(3, 'Overhead Dumbbell Triceps Extension'),
           'Triceps (Long Head)');
       expect(target(5, 'T-Bar Row'), 'Mid Back / Lats');
-      expect(target(5, 'Seated Dumbbell Shoulder Press'), 'Front Delts');
+      expect(target(5, 'Lat Pulldown'), 'Lats');
+      expect(target(5, 'Reverse Pec Deck'), 'Rear Delts');
       expect(target(5, 'Dumbbell Shrugs'), 'Upper Traps');
       expect(target(6, 'Flat Dumbbell Press'), 'Mid Chest');
-      expect(target(6, 'Machine Shoulder Press'), 'Front Delts');
+      expect(target(6, 'Dumbbell Shoulder Press'), 'Front Delts');
     });
 
     test('every exercise has sets, reps and intensity', () {
@@ -328,12 +376,16 @@ void main() {
         expect(pushUps.isOptional, isTrue, reason: day.dayName);
 
         final pullUps = day.exercises.singleWhere((e) => e.name == 'Pull-Ups');
-        // Friday's Pull-Ups are a regular exercise; no optional duplicate.
-        expect(pullUps.isOptional, day.weekday != DateTime.friday,
+        expect(pullUps.isOptional, isTrue, reason: day.dayName);
+      }
+      // Every day, including Friday, offers both and requires neither.
+      for (final day in WorkoutSchedule.weeklySchedule) {
+        expect(_optionalNames(day.weekday), ['Push-Ups', 'Pull-Ups'],
+            reason: day.dayName);
+        expect(_plan(day.weekday).map((e) => e.$1),
+            isNot(anyOf(contains('Push-Ups'), contains('Pull-Ups'))),
             reason: day.dayName);
       }
-      expect(_optionalNames(5), ['Push-Ups']);
-      expect(_optionalNames(7), ['Push-Ups', 'Pull-Ups']);
     });
 
     test('optional exercises carry suggested volume only', () {

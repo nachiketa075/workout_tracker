@@ -59,6 +59,22 @@ abstract final class WorkoutSchedule {
         'Pull your elbows down toward your sides and focus on your lats.',
   );
 
+  // ---------------------------------------------------------------------------
+  // Shared across days. One definition keeps the sets, reps and muscle targets
+  // identical wherever the exercise is scheduled, and keeps its logged history
+  // under a single name.
+  // ---------------------------------------------------------------------------
+  static const Exercise _latPulldown = Exercise(
+    name: 'Lat Pulldown',
+    targetMuscle: 'Lats',
+    sets: 3,
+    reps: '8–12',
+    intensity: ExerciseIntensity.moderate,
+    primaryMuscles: ['Latissimus Dorsi (Lats)'],
+    secondaryMuscles: ['Biceps', 'Brachialis', 'Teres Major'],
+    targetDescription:
+        'Drive your elbows downward and focus on contracting your lats.',
+  );
 
   // ---------------------------------------------------------------------------
   // Wednesday arm day. The order alternates every ISO week (see
@@ -168,17 +184,7 @@ abstract final class WorkoutSchedule {
           targetDescription:
               'Focus on hip extension and maintaining a stable spine while lifting.',
         ),
-        Exercise(
-          name: 'Lat Pulldown',
-          targetMuscle: 'Lats',
-          sets: 3,
-          reps: '8–12',
-          intensity: ExerciseIntensity.moderate,
-          primaryMuscles: ['Latissimus Dorsi (Lats)'],
-          secondaryMuscles: ['Biceps', 'Brachialis', 'Teres Major'],
-          targetDescription:
-              'Drive your elbows downward and focus on contracting your lats.',
-        ),
+        _latPulldown,
         // One-Arm Dumbbell Row, or Seated Cable Row as the alternative. The
         // app has no exercise swaps, so both share this one entry.
         Exercise(
@@ -412,28 +418,16 @@ abstract final class WorkoutSchedule {
     ),
 
     // -------------------------------------------------------------------------
-    // Friday — Back + Shoulders + Abs
+    // Friday — Back + Rear Delts. No shoulder press (Tuesday and Saturday
+    // cover pressing) and no abs.
     // -------------------------------------------------------------------------
     DailyWorkout(
       weekday: DateTime.friday,
       dayName: 'Friday',
-      title: 'Back + Shoulders + Abs',
-      previousTitles: ['Back + Rear Delts'],
+      title: 'Back + Rear Delts',
+      previousTitles: ['Back + Shoulders + Abs'],
       exercises: [
-        // Pull-Ups are a regular exercise on Friday, so no extra optional
-        // Pull-Ups are added to this day.
-        Exercise(
-          name: 'Pull-Ups',
-          targetMuscle: 'Lats / Upper Back',
-          isOptional: false,
-          sets: 3,
-          reps: '6–10',
-          intensity: ExerciseIntensity.moderate,
-          primaryMuscles: ['Latissimus Dorsi (Lats)', 'Teres Major'],
-          secondaryMuscles: ['Biceps', 'Brachialis', 'Upper Back'],
-          targetDescription:
-              'Pull your elbows down toward your sides and focus on your lats.',
-        ),
+        _latPulldown,
         // Standard (not chest-supported) T-Bar Row.
         Exercise(
           name: 'T-Bar Row',
@@ -453,17 +447,6 @@ abstract final class WorkoutSchedule {
           ],
           targetDescription:
               'Keep a flat back and row the bar toward your lower chest, squeezing your mid back.',
-        ),
-        Exercise(
-          name: 'Seated Dumbbell Shoulder Press',
-          targetMuscle: 'Front Delts',
-          sets: 2,
-          reps: '8–12',
-          intensity: ExerciseIntensity.moderate,
-          primaryMuscles: ['Anterior Deltoids (Front Delts)'],
-          secondaryMuscles: ['Lateral Deltoids (Side Delts)', 'Triceps'],
-          targetDescription:
-              'Press the dumbbells overhead from shoulder height with your back against the seat.',
         ),
         Exercise(
           name: 'Reverse Pec Deck',
@@ -490,22 +473,8 @@ abstract final class WorkoutSchedule {
           targetDescription:
               'Elevate your shoulders vertically and focus on the upper traps.',
         ),
-        Exercise(
-          name: 'Hanging Leg Raise',
-          targetMuscle: 'Abs',
-          sets: 2,
-          reps: '10–15',
-          intensity: ExerciseIntensity.moderate,
-          primaryMuscles: ['Rectus Abdominis (Abs)'],
-          secondaryMuscles: [
-            'Hip Flexors (Iliopsoas)',
-            'Obliques (Side Abs)',
-            'Forearms (Grip)',
-          ],
-          targetDescription:
-              'Control the movement and focus on your abdominal muscles without swinging.',
-        ),
         _optionalPushUps,
+        _optionalPullUps,
       ],
     ),
 
@@ -553,8 +522,9 @@ abstract final class WorkoutSchedule {
           targetDescription:
               'Squeeze the chest as you press the dumbbells upward.',
         ),
+        // Free-weight pressing here; Tuesday presses on the Smith machine.
         Exercise(
-          name: 'Machine Shoulder Press',
+          name: 'Dumbbell Shoulder Press',
           targetMuscle: 'Front Delts',
           sets: 2,
           reps: '10–12',
@@ -563,7 +533,7 @@ abstract final class WorkoutSchedule {
           primaryMuscles: ['Anterior Deltoids (Front Delts)'],
           secondaryMuscles: ['Lateral Deltoids (Side Delts)', 'Triceps'],
           targetDescription:
-              'Press the handles overhead in a smooth path and stop a rep or two short of failure.',
+              'Press the dumbbells overhead in a smooth path and stop a rep or two short of failure.',
         ),
         Exercise(
           name: 'Pec Deck Fly',

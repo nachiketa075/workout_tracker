@@ -97,7 +97,7 @@ class WorkoutSession {
   final String? _workoutDayIdentifier;
 
   /// Stable identifier distinguishing both scheduled weekday and split name
-  /// (e.g. Monday 'Back + Forearms' vs Friday 'Back + Shoulders + Abs').
+  /// (e.g. Monday 'Back + Forearms' vs Friday 'Back + Rear Delts').
   String get workoutDayIdentifier =>
       _workoutDayIdentifier ??
       buildDayIdentifier(weekday: weekday, workoutName: workoutName);

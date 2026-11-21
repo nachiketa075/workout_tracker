@@ -512,59 +512,32 @@ abstract final class ExerciseGuideLibrary {
         'Keep the ribs down and the core braced.',
       ],
     ),
-    'Seated Dumbbell Shoulder Press': ExerciseGuideContent(
+    'Dumbbell Shoulder Press': ExerciseGuideContent(
       overview:
-          'An overhead press with dumbbells on an upright bench. It mainly trains '
-          'the front delts, with the side delts and triceps helping, and each arm '
-          'has to work on its own.',
+          'An overhead press with dumbbells. It mainly trains the front delts, '
+          'with the side delts and triceps helping, and each arm has to work on '
+          'its own. Your plan keeps it moderate: stop a rep or two before '
+          'failure.',
       startingPosition:
-          'Set the bench upright or nearly upright. Sit with your back against the '
-          'pad, feet flat, and hold the dumbbells at shoulder height with palms '
-          'facing forward.',
+          'Sit on an upright bench with your back against the pad and feet flat, '
+          'holding the dumbbells at shoulder height with palms facing forward.',
       steps: [
         'Brace your core and keep your back against the pad.',
-        'Press the dumbbells up until the arms are nearly straight.',
+        'Press the dumbbells up in a smooth path until the arms are nearly straight.',
         'Lower them under control back to shoulder height.',
       ],
       focusCues: [
         'Feel the front of the shoulders drive the weight up.',
-        'Keep the forearms vertical under the dumbbells.',
-      ],
-      commonMistakes: [
-        'Arching the lower back away from the pad.',
-        'Clanking the dumbbells together at the top.',
-        'Cutting the range short at the bottom.',
-      ],
-      safety: [
-        'Get the dumbbells to shoulder height one at a time, using your knees.',
-        'Choose a weight you can lower slowly.',
-      ],
-    ),
-    'Machine Shoulder Press': ExerciseGuideContent(
-      overview:
-          'An overhead press on a guided machine. It trains the front delts with '
-          'help from the side delts and triceps. Your plan keeps it moderate: stop '
-          'a rep or two before failure.',
-      startingPosition:
-          'Adjust the seat so the handles start at about shoulder height. Sit with '
-          'your back against the pad and feet flat.',
-      steps: [
-        'Grip the handles and brace your core.',
-        'Press up in a smooth path until the arms are nearly straight.',
-        'Lower under control until the handles are back at shoulder height.',
-      ],
-      focusCues: [
-        'Feel the front of the shoulders do the pressing.',
         'Finish each set with a rep or two still in reserve.',
       ],
       commonMistakes: [
         'Pushing to failure when the plan says moderate.',
-        'Arching the lower back to finish a rep.',
-        'Letting the weight stack crash between reps.',
+        'Arching the lower back away from the pad.',
+        'Clanking the dumbbells together at the top.',
       ],
       safety: [
-        'Set the seat height before loading the machine.',
-        'Keep the ribs down and the core braced.',
+        'Get the dumbbells to shoulder height one at a time, using your knees.',
+        'Choose a weight you can lower slowly.',
       ],
     ),
     'Dumbbell Lateral Raise': ExerciseGuideContent(
@@ -854,31 +827,6 @@ abstract final class ExerciseGuideLibrary {
       safety: [
         'Control the bottom stretch to protect the Achilles tendon.',
         'Re-engage the safety lever before getting off the machine.',
-      ],
-    ),
-    'Hanging Leg Raise': ExerciseGuideContent(
-      overview:
-          'A core exercise done hanging from a bar. The abs curl the pelvis up '
-          'while the hip flexors lift the legs.',
-      startingPosition:
-          'Hang from a pull-up bar with an overhand grip, arms straight, '
-          'shoulders engaged and legs together.',
-      steps: [
-        'Brace your core and stop any swinging.',
-        'Raise your legs (knees bent to start, straighter as you progress) '
-            'while curling the pelvis up.',
-        'Lower slowly to the start.',
-      ],
-      focusCues: [
-        'Think of bringing the pelvis toward the ribs.',
-      ],
-      commonMistakes: [
-        'Swinging to build momentum.',
-        'Lifting only the legs while the lower back arches.',
-      ],
-      safety: [
-        'Use bent knees until you can control straight legs.',
-        'Step down safely if your grip fails.',
       ],
     ),
   };

@@ -42,17 +42,27 @@ const _previousPlan = [
   DailyWorkout(
     weekday: DateTime.friday,
     dayName: 'Friday',
-    title: 'Back + Rear Delts',
+    title: 'Back + Shoulders + Abs',
+    previousTitles: ['Back + Rear Delts'],
     exercises: [
       Exercise(name: 'Chest-Supported T-Bar Row', targetMuscle: 'Mid Back'),
       Exercise(name: 'Neutral-Grip Lat Pulldown', targetMuscle: 'Lats'),
+      Exercise(name: 'Pull-Ups', targetMuscle: 'Lats / Upper Back'),
+      Exercise(
+        name: 'Seated Dumbbell Shoulder Press',
+        targetMuscle: 'Front Delts',
+      ),
+      Exercise(name: 'Hanging Leg Raise', targetMuscle: 'Abs'),
     ],
   ),
   DailyWorkout(
     weekday: DateTime.saturday,
     dayName: 'Saturday',
     title: 'Chest + Shoulders',
-    exercises: [Exercise(name: 'Reverse Pec Deck', targetMuscle: 'Rear Delts')],
+    exercises: [
+      Exercise(name: 'Reverse Pec Deck', targetMuscle: 'Rear Delts'),
+      Exercise(name: 'Machine Shoulder Press', targetMuscle: 'Front Delts'),
+    ],
   ),
 ];
 
@@ -160,6 +170,13 @@ void main() {
         }),
         _session(DateTime(2026, 11, 14), 'Chest + Shoulders', {
           'Reverse Pec Deck': [_set('s1', 30, 15)],
+          'Machine Shoulder Press': [_set('s2', 35, 10)],
+        }),
+        // Logged while Friday briefly carried shoulders and abs.
+        _session(DateTime(2026, 11, 20), 'Back + Shoulders + Abs', {
+          'Pull-Ups': [_set('f5', 0, 6)],
+          'Seated Dumbbell Shoulder Press': [_set('f6', 16, 10)],
+          'Hanging Leg Raise': [_set('f7', 0, 12)],
         }),
       ];
       for (final session in history) {
@@ -203,6 +220,13 @@ void main() {
           for (final e in day.exercises) e.name,
       });
       expect(planNames, isNot(contains('Neutral-Grip Lat Pulldown')));
+      for (final dropped in [
+        'Seated Dumbbell Shoulder Press',
+        'Machine Shoulder Press',
+        'Hanging Leg Raise',
+      ]) {
+        expect(planNames, isNot(contains(dropped)), reason: dropped);
+      }
 
       // …and every logged set, record, draft and setting is unchanged.
       expect(userData(), before);
@@ -214,13 +238,57 @@ void main() {
         logs.getSetsForExercise('Neutral-Grip Lat Pulldown'),
         hasLength(1),
       );
+      // Sessions holding exercises the new plan dropped keep every set.
+      expect(sessions.getSessionById(history.last.id)!.exerciseSets, {
+        'Pull-Ups': anything,
+        'Seated Dumbbell Shoulder Press': anything,
+        'Hanging Leg Raise': anything,
+      });
+      expect(
+        sessions
+            .getSessionById(history[4].id)!
+            .exerciseSets['Machine Shoulder Press']!
+            .single
+            .weightKg,
+        35,
+      );
     },
   );
+
+  test('repeated launches keep one row per plan exercise', () async {
+    // The stored plan as (weekday, name) pairs, in order.
+    Future<List<String>> storedPlan(AppDatabase db) async => [
+      for (final day in await db.planDao.export())
+        for (final e in day['exercises'] as List)
+          '${day['weekday']}:${(e as Map)['name']}',
+    ];
+
+    final first = await launch();
+    final after1 = await storedPlan(first);
+    await first.close();
+
+    // Two more launches must not add, duplicate or drop anything.
+    final second = await launch();
+    await second.close();
+    final third = await launch();
+    final after3 = await storedPlan(third);
+
+    expect(after3, after1, reason: 'plan sync is idempotent');
+    expect(after3.toSet(), hasLength(after3.length), reason: 'no duplicates');
+    expect(after3, hasLength(WorkoutSchedule.weeklySchedule
+        .fold<int>(0, (n, d) => n + d.exercises.length)));
+    final live = (await third.select(third.planExercises).get())
+        .where((r) => r.deletedAt == null)
+        .toList();
+    expect(live.map((r) => r.id).toSet(), hasLength(live.length));
+    expect(await third.select(third.planDays).get(), hasLength(7));
+    await third.close();
+  });
 
   test('renamed days still match their earlier sessions', () {
     for (final (weekday, oldTitle) in [
       (DateTime.thursday, 'Legs + Abs'),
-      (DateTime.friday, 'Back + Rear Delts'),
+      (DateTime.friday, 'Back + Shoulders + Abs'),
     ]) {
       final day = WorkoutSchedule.getWorkoutForWeekday(weekday);
       expect(day.previousTitles, contains(oldTitle), reason: day.dayName);

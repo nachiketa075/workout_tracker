@@ -128,17 +128,44 @@ void main() {
       );
     });
 
-    test('Pull-Ups show both their regular Friday and optional prescriptions',
-        () {
-      final pullUps = GuideCatalog.exerciseNamed('Pull-Ups')!;
-      final friday = pullUps.prescriptions
-          .singleWhere((p) => !p.exercise.isOptional);
-      expect(friday.dayNames, ['Friday']);
-      expect((friday.exercise.sets, friday.exercise.reps), (3, '6–10'));
-      final optional =
-          pullUps.prescriptions.singleWhere((p) => p.exercise.isOptional);
-      expect(optional.dayNames, isNot(contains('Friday')));
-      expect((optional.exercise.sets, optional.exercise.reps), (1, '3–5'));
+    test('Push-Ups and Pull-Ups are listed as optional extras only', () {
+      for (final (name, sets, reps) in [
+        ('Push-Ups', 1, '10–15'),
+        ('Pull-Ups', 1, '3–5'),
+      ]) {
+        final extra = GuideCatalog.exerciseNamed(name)!;
+        final prescription = extra.prescriptions.single;
+        expect(prescription.exercise.isOptional, isTrue, reason: name);
+        expect(prescription.dayNames, [
+          'Monday',
+          'Tuesday',
+          'Wednesday',
+          'Thursday',
+          'Friday',
+          'Saturday',
+          'Sunday',
+        ], reason: name);
+        expect((prescription.exercise.sets, prescription.exercise.reps),
+            (sets, reps),
+            reason: name);
+      }
+    });
+
+    test('Lat Pulldown is one exercise scheduled on Monday and Friday', () {
+      final pulldown = GuideCatalog.exerciseNamed('Lat Pulldown')!;
+      final prescription = pulldown.prescriptions.single;
+      expect(prescription.dayNames, ['Monday', 'Friday']);
+      expect((prescription.exercise.sets, prescription.exercise.reps),
+          (3, '8–12'));
+    });
+
+    test('the Guide lists no abs exercise', () {
+      for (final exercise in GuideCatalog.exercises) {
+        expect(exercise.primaryGroups, isNot(contains(MuscleGroupId.absCore)),
+            reason: exercise.name);
+      }
+      expect(GuideCatalog.exercisesFor(MuscleGroupId.absCore)
+          .where((e) => e.$2 == Involvement.primary), isEmpty);
     });
   });
 
