@@ -395,26 +395,16 @@ abstract final class WorkoutSchedule {
               'Curl your heels down and back, focusing on the back of your thighs.',
         ),
         Exercise(
-          name: 'Lying Leg Curl',
-          targetMuscle: 'Hamstrings',
-          sets: 2,
-          reps: '10–12',
-          intensity: ExerciseIntensity.moderate,
-          primaryMuscles: ['Hamstrings'],
-          secondaryMuscles: ['Gastrocnemius (Calves)'],
-          targetDescription:
-              'Curl your heels toward your glutes while keeping your hips pressed down.',
-        ),
-        Exercise(
-          name: 'Standing Calf Raise',
+          name: 'Seated Calf Raise',
           targetMuscle: 'Calves',
           sets: 3,
           reps: '12–20',
           intensity: ExerciseIntensity.moderate,
-          primaryMuscles: ['Gastrocnemius (Calves)'],
-          secondaryMuscles: ['Soleus (Deep Calf)'],
+          // Bent knees shift the work from the gastrocnemius to the soleus.
+          primaryMuscles: ['Soleus (Deep Calf)'],
+          secondaryMuscles: ['Gastrocnemius (Calves)'],
           targetDescription:
-              'Rise onto your toes and focus on contracting your calves.',
+              'Push up onto the balls of your feet with knees bent and squeeze your calves.',
         ),
         _optionalPushUps,
         _optionalPullUps,

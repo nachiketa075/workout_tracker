@@ -104,8 +104,7 @@ void main() {
         ('Leg Press', 3, '10–15', _m),
         ('Leg Extension', 2, '12–15', _l),
         ('Seated Leg Curl', 3, '10–15', _m),
-        ('Lying Leg Curl', 2, '10–12', _m),
-        ('Standing Calf Raise', 3, '12–20', _m),
+        ('Seated Calf Raise', 3, '12–20', _m),
       ]);
       expect(
         WorkoutSchedule.getWorkoutForWeekday(4).exercises.map((e) => e.name),
@@ -172,6 +171,8 @@ void main() {
         'Chest-Supported Dumbbell Row',
         'Chest-Supported T-Bar Row',
         'Seated / Lying Leg Curl',
+        'Lying Leg Curl',
+        'Standing Calf Raise',
       ]) {
         expect(names, isNot(contains(removed)), reason: removed);
       }

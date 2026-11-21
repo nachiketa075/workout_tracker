@@ -832,42 +832,16 @@ abstract final class ExerciseGuideLibrary {
         'Adjust the machine to your leg length before starting.',
       ],
     ),
-    'Lying Leg Curl': ExerciseGuideContent(
+    'Seated Calf Raise': ExerciseGuideContent(
       overview:
-          'A face-down machine curl that isolates the hamstrings with the hips '
-          'straight, complementing the seated version earlier in the workout.',
+          'A seated machine exercise for the calves. With the knees bent, the '
+          'soleus does most of the work, with help from the gastrocnemius.',
       startingPosition:
-          'Lie face down with your knees just off the edge of the pad, lined up '
-          'with the pivot, and the roller resting just above your heels. Hold the '
-          'handles.',
-      steps: [
-        'Keep your hips pressed into the pad.',
-        'Curl your heels toward your glutes as far as possible.',
-        'Squeeze the hamstrings at the top.',
-        'Lower slowly until the legs are nearly straight.',
-      ],
-      focusCues: [
-        'Feel the back of the thighs, not the lower back.',
-      ],
-      commonMistakes: [
-        'Lifting the hips off the pad to finish the rep.',
-        'Dropping the weight quickly on the way down.',
-      ],
-      safety: [
-        'Adjust the roller and pivot to your leg length before starting.',
-        'Use a weight you can lower under control.',
-      ],
-    ),
-    'Standing Calf Raise': ExerciseGuideContent(
-      overview:
-          'Trains the gastrocnemius with straight knees, with help from the '
-          'soleus.',
-      startingPosition:
-          'Stand on the platform edge on the balls of your feet with the '
-          'shoulder pads on. Knees straight but not locked.',
+          'Sit with the balls of your feet on the platform edge and the knee '
+          'pad snug on your lower thighs. Release the safety lever.',
       steps: [
         'Lower your heels into a deep stretch.',
-        'Rise onto your toes as high as possible.',
+        'Push up onto the balls of your feet as high as possible.',
         'Pause at the top, then lower slowly.',
       ],
       focusCues: [
@@ -875,10 +849,11 @@ abstract final class ExerciseGuideLibrary {
       ],
       commonMistakes: [
         'Bouncing out of the bottom.',
-        'Bending the knees to help.',
+        'Lifting the weight with the thighs instead of the ankles.',
       ],
       safety: [
         'Control the bottom stretch to protect the Achilles tendon.',
+        'Re-engage the safety lever before getting off the machine.',
       ],
     ),
     'Hanging Leg Raise': ExerciseGuideContent(

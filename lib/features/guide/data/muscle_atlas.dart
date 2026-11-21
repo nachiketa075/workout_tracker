@@ -507,13 +507,13 @@ abstract final class MuscleAtlas {
       function:
           'Both muscles point the foot down through the Achilles tendon. The '
           'gastrocnemius also crosses the knee, so it works hardest with straight '
-          'legs, as in standing calf raises. The soleus works hardest with bent '
-          'knees and is key for walking and running endurance.',
+          'legs. The soleus works hardest with bent knees, as in seated calf '
+          'raises, and is key for walking and running endurance.',
       techniqueTips: [
         'Use a full range: let the heels drop into a deep stretch, then rise as '
             'high as possible.',
         'Pause for a second at the top and at the bottom.',
-        'Keep the knees straight but not locked for standing calf raises.',
+        'On seated calf raises, only the ankles move; the knees stay still.',
       ],
       commonMistakes: [
         'Bouncing at the bottom, using the Achilles tendon like a spring.',

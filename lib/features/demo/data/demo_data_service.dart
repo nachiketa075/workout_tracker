@@ -236,7 +236,7 @@ class DemoDataService {
     'Lunges': _ExerciseProfile(16, 2, 10),
     'Leg Extension': _ExerciseProfile(45, 5, 12),
     'Seated / Lying Leg Curl': _ExerciseProfile(35, 5, 12),
-    'Standing Calf Raise': _ExerciseProfile(60, 5, 15),
+    'Seated Calf Raise': _ExerciseProfile(40, 5, 15),
     'Leg Press': _ExerciseProfile(100, 10, 12),
     'Hanging Leg Raise': _ExerciseProfile(0, 0, 10, repStep: 1),
     // Friday — Back + Rear Delts

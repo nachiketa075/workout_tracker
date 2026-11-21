@@ -450,7 +450,7 @@ void main() {
         await logSet(tester, '15');
 
         expect(listed(tester).last, 'Push-Ups');
-        expect(find.text('7 exercises'), findsOneWidget);
+        expect(find.text('6 exercises'), findsOneWidget);
         expect(find.byKey(const ValueKey('add_extra_Push-Ups')), findsNothing);
         expect(
             find.byKey(const ValueKey('add_extra_Pull-Ups')), findsOneWidget);
