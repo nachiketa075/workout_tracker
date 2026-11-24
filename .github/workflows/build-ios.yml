@@ -1,0 +1,56 @@
+name: Build iPhone app (unsigned IPA)
+
+# Builds an unsigned .ipa on a macOS runner and publishes it to the
+# "latest-ios" release. Install it on an iPhone with a free Apple ID using
+# Sideloadly or AltStore from a Windows PC or Mac; the tool signs it with
+# that Apple ID. Apps signed with a free Apple ID stop opening after 7 days
+# and must be re-signed (installed again) with the same tool.
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.9"
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - run: flutter build ios --release --no-codesign
+
+      - name: Package IPA
+        run: |
+          rm -rf Payload
+          mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry workout-tracker.ipa Payload
+          ls -lh workout-tracker.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workout-tracker-ipa
+          path: workout-tracker.ipa
+
+      - name: Publish IPA to the "latest-ios" release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-ios
+          name: Workout Tracker for iPhone (latest unsigned IPA)
+          body: |
+            Unsigned iPhone build. Install with Sideloadly or AltStore using a free Apple ID
+            (re-install every 7 days), or use the web app instead: open the GitHub Pages link
+            in Safari and tap Share > Add to Home Screen.
+          files: workout-tracker.ipa
+          make_latest: false

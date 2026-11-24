@@ -18,18 +18,36 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Personal gym workout tracker: log sets, compare sessions and track progress.">
+  <meta name="theme-color" content="#F6F8FC">
 
   <!-- iOS meta tags & icons -->
+  <!-- Lets iPhone "Add to Home Screen" open the app full screen. -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="workout_tracker">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Workout">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>workout_tracker</title>
+  <title>Workout Tracker</title>
+  <style>
+    html, body { margin: 0; background: #F6F8FC; }
+    #loading {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #64748B; font-size: 14px;
+    }
+    #loading .spinner {
+      width: 36px; height: 36px; border-radius: 50%;
+      border: 4px solid #E2E8F0; border-top-color: #1D63EB;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
@@ -41,6 +59,14 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <!-- Shown until Flutter draws its first frame (first load can take a few seconds). -->
+  <div id="loading"><div class="spinner"></div><div>Loading Workout Tracker…</div></div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('loading');
+      if (el) el.remove();
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
