@@ -43,6 +43,22 @@ class WorkoutSet {
   /// total (rod + plates); for dumbbell sets it is the weight per hand.
   final double? rodWeightKg;
 
+  /// A new set's ID: the moment it is logged, in microseconds since the
+  /// epoch. [loggedAt] reads it back.
+  static String newId({DateTime? now}) =>
+      (now ?? DateTime.now()).microsecondsSinceEpoch.toString();
+
+  /// When this set was logged, read from its ID (see [newId]); null when the
+  /// ID was made another way (e.g. sample data).
+  DateTime? get loggedAt {
+    final micros = int.tryParse(id);
+    if (micros == null) return null;
+    final at = DateTime.fromMicrosecondsSinceEpoch(micros);
+    // Small numbers and other non-timestamp IDs are not a logging time.
+    if (at.year < 2020 || at.year > 2100) return null;
+    return at;
+  }
+
   /// Plates loaded on the rod, for barbell sets with a known rod weight.
   double? get plateWeightKg =>
       equipment == ExerciseEquipment.barbell && rodWeightKg != null

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workout_tracker/core/theme/app_theme.dart';
 import 'package:workout_tracker/features/achievements/data/in_memory_achievement_repository.dart';
+import 'package:workout_tracker/features/demo/data/demo_data_service.dart';
 import 'package:workout_tracker/features/logging/data/in_memory_log_repository.dart';
 import 'package:workout_tracker/features/logging/domain/models/workout_set.dart';
 import 'package:workout_tracker/features/logging/domain/services/rest_timer.dart';
@@ -11,6 +12,7 @@ import 'package:workout_tracker/features/today/presentation/screens/today_screen
 import 'package:workout_tracker/features/today/presentation/widgets/exercise_card.dart';
 import 'package:workout_tracker/features/workouts/data/in_memory_workout_session_repository.dart';
 import 'package:workout_tracker/features/workouts/domain/models/workout_session.dart';
+import 'package:workout_tracker/features/today/domain/today_active_day.dart';
 
 Widget createTestSubject({DateTime? selectedDate}) {
   return MaterialApp(
@@ -21,6 +23,7 @@ Widget createTestSubject({DateTime? selectedDate}) {
 
 void main() {
   setUp(() {
+    TodayActiveDay.forget();
     InMemoryBodyweightRepository.instance.clear();
     InMemoryWorkoutSessionRepository.instance.clear();
     InMemoryAchievementRepository.instance.clear();
@@ -506,6 +509,133 @@ void main() {
       });
     });
 
+    group('Saving only what was done', () {
+      WorkoutSet loggedAt(DateTime at, {double weightKg = 100}) => WorkoutSet(
+            id: WorkoutSet.newId(now: at),
+            weightKg: weightKg,
+            reps: 5,
+            easyReps: 1,
+            mediumReps: 3,
+            hardReps: 1,
+          );
+
+      Future<void> completeWorkout(WidgetTester tester) async {
+        final completeButton =
+            find.widgetWithText(ElevatedButton, 'Complete Workout');
+        await tester.ensureVisible(completeButton);
+        await tester.tap(completeButton);
+        await tester.pump();
+      }
+
+      testWidgets('a part-done workout saves exactly the sets logged',
+          (WidgetTester tester) async {
+        final monday = DateTime(2026, 11, 9);
+        final deadlift = loggedAt(DateTime(2026, 11, 9, 18));
+        InMemoryLogRepository.instance.addSet('Deadlift', deadlift);
+
+        await tester.pumpWidget(createTestSubject(selectedDate: monday));
+        await tester.pumpAndSettle();
+        await completeWorkout(tester);
+
+        expect(
+          find.textContaining('Saved "Back + Forearms" · 1 set · 1/6 exercises'),
+          findsOneWidget,
+        );
+        final session =
+            InMemoryWorkoutSessionRepository.instance.getAllSessions().single;
+        expect(session.date, monday);
+        expect(session.setIds, {deadlift.id});
+      });
+
+      testWidgets(
+          "last week's sets left in the log are not saved again with today's workout",
+          (WidgetTester tester) async {
+        final lastMonday = DateTime(2026, 11, 2);
+        final monday = DateTime(2026, 11, 9);
+        final old = loggedAt(DateTime(2026, 11, 2, 18));
+        InMemoryWorkoutSessionRepository.instance.saveSession(
+          WorkoutSession(
+            id: WorkoutSession.sessionIdFor(lastMonday, DateTime.monday),
+            date: lastMonday,
+            weekday: DateTime.monday,
+            workoutName: 'Back + Forearms',
+            exerciseSets: {
+              'Deadlift': [old],
+            },
+          ),
+        );
+        // Completed last week, but still in the Today log (it used to be
+        // kept there for good).
+        InMemoryLogRepository.instance.addSet('Deadlift', old);
+        final fresh = loggedAt(DateTime(2026, 11, 9, 18), weightKg: 105);
+        InMemoryLogRepository.instance.addSet('Deadlift', fresh);
+
+        await tester.pumpWidget(createTestSubject(selectedDate: monday));
+        await tester.pumpAndSettle();
+
+        // Only today's set counts as logged today.
+        expect(find.text('1 set logged'), findsOneWidget);
+        await completeWorkout(tester);
+
+        final sessions =
+            InMemoryWorkoutSessionRepository.instance.getAllSessions();
+        expect(sessions.firstWhere((s) => s.date == monday).setIds,
+            {fresh.id});
+        expect(sessions.firstWhere((s) => s.date == lastMonday).setIds,
+            {old.id});
+      });
+
+      testWidgets(
+          'sets from a day that was never completed are saved to that day',
+          (WidgetTester tester) async {
+        // Some sets on Wednesday, then "Complete Workout" was never tapped.
+        final curl = loggedAt(DateTime(2026, 11, 11, 19), weightKg: 20);
+        InMemoryLogRepository.instance.addSet('Barbell Curl', curl);
+
+        await tester.pumpWidget(
+          createTestSubject(selectedDate: DateTime(2026, 11, 12)),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        final message = find.textContaining(
+          "was saved as that day's Biceps + Triceps workout.",
+        );
+        expect(message, findsOneWidget);
+        expect(tester.widget<Text>(message).data, startsWith('1 set logged on'));
+        expect(tester.widget<Text>(message).data, contains('Nov 11'));
+        final saved =
+            InMemoryWorkoutSessionRepository.instance.getAllSessions().single;
+        expect(saved.date, DateTime(2026, 11, 11));
+        expect(saved.workoutName, 'Biceps + Triceps');
+        expect(saved.setIds, {curl.id});
+        expect(InMemoryLogRepository.instance.getAllSets(), isEmpty);
+      });
+
+      testWidgets(
+          'when the app stays open past midnight, the new day starts empty',
+          (WidgetTester tester) async {
+        final wednesday = DateTime(2026, 11, 11);
+        await tester.pumpWidget(createTestSubject(selectedDate: wednesday));
+        await tester.pumpAndSettle();
+        final curl = loggedAt(DateTime(2026, 11, 11, 23, 40), weightKg: 20);
+        InMemoryLogRepository.instance.addSet('Barbell Curl', curl);
+
+        // Midnight passes with the app open.
+        await tester.pumpWidget(
+          createTestSubject(selectedDate: DateTime(2026, 11, 12)),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('TODAY'), findsOneWidget);
+        expect(InMemoryLogRepository.instance.getAllSets(), isEmpty);
+        final saved =
+            InMemoryWorkoutSessionRepository.instance.getAllSessions().single;
+        expect(saved.date, wednesday);
+        expect(saved.setIds, {curl.id});
+      });
+    });
+
     testWidgets(
         'Thursday comparisons still find sessions saved under the old "Legs + Abs" title',
         (WidgetTester tester) async {
@@ -562,6 +692,38 @@ void main() {
       expect(find.text('TODAY'), findsOneWidget);
     });
 
+    testWidgets(
+        'keeps the chosen past day when the tab is rebuilt after a data change',
+        (WidgetTester tester) async {
+      // Saving an edit to a past workout bumps dataVersion, which rebuilds
+      // every tab from scratch exactly as MainNavigationScreen does here.
+      final thursday = DateTime(2026, 11, 12);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.currentTheme,
+          home: ValueListenableBuilder<int>(
+            valueListenable: DemoDataService.instance.dataVersion,
+            builder: (context, version, _) => KeyedSubtree(
+              key: ValueKey('tab-data-$version'),
+              child: TodayScreen(selectedDate: thursday),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('prev_day_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('YESTERDAY'), findsOneWidget);
+
+      DemoDataService.instance.dataVersion.value++;
+      await tester.pumpAndSettle();
+
+      expect(find.text('YESTERDAY'), findsOneWidget);
+      expect(find.text('Biceps + Triceps'), findsOneWidget);
+      expect(find.text('TODAY'), findsNothing);
+    });
+
     testWidgets('deleting past workout from Today screen removes session',
         (WidgetTester tester) async {
       final wednesday = DateTime(2026, 11, 11);
@@ -584,6 +746,11 @@ void main() {
         },
       );
       InMemoryWorkoutSessionRepository.instance.saveSession(wedSession);
+      // Its set is still in the Today log too.
+      InMemoryLogRepository.instance.addSet(
+        'Barbell Curl',
+        wedSession.exerciseSets['Barbell Curl']!.single,
+      );
 
       final thursday = DateTime(2026, 11, 12);
       await tester.pumpWidget(createTestSubject(selectedDate: thursday));
@@ -608,6 +775,8 @@ void main() {
         InMemoryWorkoutSessionRepository.instance.getAllSessions(),
         isEmpty,
       );
+      expect(InMemoryLogRepository.instance.getAllSets(), isEmpty,
+          reason: 'a deleted workout never comes back from the Today log');
     });
   });
 }

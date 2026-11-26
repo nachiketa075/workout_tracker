@@ -328,7 +328,7 @@ class _ExerciseLoggingScreenState extends State<ExerciseLoggingScreen> {
     }
 
     final newSet = WorkoutSet(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      id: WorkoutSet.newId(),
       // Barbell sets store the total (bar + plates); dumbbell sets the
       // weight per hand.
       weightKg: bar == null ? weight : bar + weight,

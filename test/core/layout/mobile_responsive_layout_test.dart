@@ -16,9 +16,11 @@ import 'package:workout_tracker/features/today/data/in_memory_bodyweight_reposit
 import 'package:workout_tracker/features/today/presentation/screens/today_screen.dart';
 import 'package:workout_tracker/features/workouts/data/in_memory_workout_session_repository.dart';
 import 'package:workout_tracker/features/workouts/domain/models/exercise.dart';
+import 'package:workout_tracker/features/today/domain/today_active_day.dart';
 
 void main() {
   setUp(() {
+    TodayActiveDay.forget();
     InMemoryBodyweightRepository.instance.clear();
     InMemoryWorkoutSessionRepository.instance.clear();
     InMemoryAchievementRepository.instance.clear();

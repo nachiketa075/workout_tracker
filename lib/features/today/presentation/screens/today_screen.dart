@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../../../core/animations/fade_slide_in.dart';
 import '../../../../core/persistence/persistence_service.dart';
@@ -29,9 +31,11 @@ import '../../../workouts/data/workout_schedule.dart';
 import '../../../workouts/domain/models/daily_workout.dart';
 import '../../../workouts/domain/models/exercise.dart';
 import '../../../workouts/domain/models/workout_session.dart';
+import '../../../workouts/domain/services/draft_carryover.dart';
 import '../../../workouts/domain/services/progression_suggestion_service.dart';
 import '../../../workouts/domain/services/session_editor.dart';
 import '../../data/in_memory_bodyweight_repository.dart';
+import '../../domain/today_active_day.dart';
 import '../widgets/bodyweight_input_card.dart';
 import '../widgets/exercise_card.dart';
 
@@ -87,12 +91,27 @@ class _TodayScreenState extends State<TodayScreen> {
         _activeDate.day == y.day;
   }
 
+  /// The day this tab was last switched to, when it is still one of the
+  /// days that can be shown (today or up to a year back).
+  DateTime? _rememberedDay(DateTime today) {
+    final remembered = TodayActiveDay.dayFor(today);
+    if (remembered == null) return null;
+    final oldest = today.subtract(const Duration(days: 365));
+    if (remembered.isAfter(today) || remembered.isBefore(oldest)) return null;
+    return remembered;
+  }
+
   @override
   void initState() {
     super.initState();
-    final initial = widget.selectedDate ?? DateTime.now();
-    _activeDate = DateTime(initial.year, initial.month, initial.day);
+    final today = _effectiveToday;
+    // Reopen on the day the tab was switched to: completing, logging or
+    // editing a past workout rebuilds this tab from scratch, and without
+    // this it would jump back to today.
+    _activeDate = _rememberedDay(today) ?? today;
     _lastWidgetDate = widget.selectedDate;
+    TodayActiveDay.remember(_activeDate, today: today);
+    _startToday();
     final savedWeight =
         InMemoryBodyweightRepository.instance.getWeightForDate(_activeDate);
     _bodyweightController = TextEditingController(
@@ -137,8 +156,13 @@ class _TodayScreenState extends State<TodayScreen> {
   }
 
   void _setDate(DateTime date) {
+    final day = DateTime(date.year, date.month, date.day);
+    // Showing today again (e.g. the app stayed open past midnight): only
+    // sets logged today count as today's.
+    if (day == _effectiveToday) _startToday();
     setState(() {
-      _activeDate = DateTime(date.year, date.month, date.day);
+      _activeDate = day;
+      TodayActiveDay.remember(_activeDate, today: _effectiveToday);
       final savedWeight =
           InMemoryBodyweightRepository.instance.getWeightForDate(_activeDate);
       final text = savedWeight != null
@@ -148,6 +172,54 @@ class _TodayScreenState extends State<TodayScreen> {
           : '';
       _bodyweightController.text = text;
     });
+  }
+
+  /// Makes sure only sets logged today count as today's workout: sets left
+  /// from an earlier day are saved into that day's own workout instead (see
+  /// [DraftCarryover]) and the user is told. Returns whether any were moved.
+  bool _startToday() {
+    final moved = DraftCarryover.run(today: _effectiveToday);
+    if (moved.isEmpty) return false;
+    // May run while building: refresh the tabs and show the message once
+    // this frame is done.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_saveQuietly());
+      DemoDataService.instance.dataVersion.value++;
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(_carriedOverMessage(moved)),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+    return true;
+  }
+
+  static String _carriedOverMessage(List<CarriedOverDraft> moved) {
+    final count = moved.fold<int>(0, (sum, m) => sum + m.setCount);
+    final sets = count == 1 ? '1 set' : '$count sets';
+    final verb = count == 1 ? 'was' : 'were';
+    if (moved.length > 1) {
+      return '$sets from earlier days $verb saved to the days they were '
+          'logged on.';
+    }
+    final only = moved.single;
+    final day = HistoryFormats.shortDate(only.day);
+    return only.createdWorkout
+        ? "$sets logged on $day $verb saved as that day's "
+            '${only.workoutName} workout.'
+        : "$sets logged on $day $verb added to that day's "
+            '${only.workoutName} workout.';
+  }
+
+  /// Saves now; a failure is reported by the app's save warning and the
+  /// save is retried on the next change.
+  static Future<void> _saveQuietly() async {
+    try {
+      await PersistenceService.instance.saveNow();
+    } catch (_) {}
   }
 
   @override
@@ -176,6 +248,7 @@ class _TodayScreenState extends State<TodayScreen> {
   }
 
   Future<void> _openExerciseLogging(Exercise exercise) async {
+    _startToday();
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => ExerciseLoggingScreen(exercise: exercise),
@@ -217,6 +290,11 @@ class _TodayScreenState extends State<TodayScreen> {
       WorkoutSession.sessionIdFor(date, weekday);
 
   Future<void> _onCompleteWorkout(DailyWorkout workout, DateTime date) async {
+    // Sets left from an earlier day go to that day, never into today's.
+    if (_startToday()) return;
+
+    // Saves exactly what was logged: exercises or sets that were skipped
+    // are simply not part of the workout.
     // Sets done with chosen equipment are stored under the equipment's
     // history name (e.g. "Preacher Curl — Barbell"), so history, records and
     // progression never mix equipment. Other sets keep the exercise name.
@@ -237,7 +315,9 @@ class _TodayScreenState extends State<TodayScreen> {
     if (exerciseSets.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Log at least one set before completing the workout.'),
+          content: Text(
+            'Log at least one set first. A part-done workout saves fine.',
+          ),
           duration: Duration(seconds: 2),
         ),
       );
@@ -280,9 +360,26 @@ class _TodayScreenState extends State<TodayScreen> {
       return;
     }
 
-    final message = newPRs.isNotEmpty
-        ? 'Workout "${workout.title}" completed · 🔥 New Personal Record'
-        : 'Workout "${workout.title}" completed and saved!';
+    final setCount =
+        exerciseSets.values.fold<int>(0, (sum, sets) => sum + sets.length);
+    final planned = [
+      for (final exercise in workout.exercises)
+        if (!exercise.isOptional) exercise,
+    ];
+    final plannedDone = planned
+        .where(
+          (exercise) => InMemoryLogRepository.instance
+              .getSetsForExercise(exercise.name)
+              .isNotEmpty,
+        )
+        .length;
+    final message = [
+      'Saved "${workout.title}"',
+      setCount == 1 ? '1 set' : '$setCount sets',
+      if (plannedDone < planned.length)
+        '$plannedDone/${planned.length} exercises',
+      if (newPRs.isNotEmpty) '🔥 New Personal Record',
+    ].join(' · ');
 
     messenger.showSnackBar(
       SnackBar(
@@ -337,6 +434,8 @@ class _TodayScreenState extends State<TodayScreen> {
         if (existingSession != null) {
           InMemoryWorkoutSessionRepository.instance
               .deleteSession(existingSession.id);
+          // A deleted workout's sets never come back from the Today log.
+          InMemoryLogRepository.instance.removeSets(existingSession.setIds);
           InMemoryAchievementRepository.instance
               .removeAchievementsForSession(existingSession.id);
           PersonalRecordService.instance.recalculateFrom(
@@ -411,6 +510,8 @@ class _TodayScreenState extends State<TodayScreen> {
     if (confirmed != true || !mounted) return;
 
     InMemoryWorkoutSessionRepository.instance.deleteSession(session.id);
+    // A deleted workout's sets never come back from the Today log.
+    InMemoryLogRepository.instance.removeSets(session.setIds);
     InMemoryAchievementRepository.instance
         .removeAchievementsForSession(session.id);
     PersonalRecordService.instance.recalculateFrom(

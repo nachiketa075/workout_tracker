@@ -27,6 +27,7 @@ import 'package:workout_tracker/features/today/presentation/screens/today_screen
 import 'package:workout_tracker/features/workouts/data/in_memory_workout_session_repository.dart';
 import 'package:workout_tracker/features/workouts/domain/models/exercise.dart';
 import 'package:workout_tracker/features/workouts/domain/models/workout_session.dart';
+import 'package:workout_tracker/features/today/domain/today_active_day.dart';
 
 const _preacherCurl = Exercise(name: 'Preacher Curl', targetMuscle: 'Biceps');
 const _barbellCurl = Exercise(name: 'Barbell Curl', targetMuscle: 'Biceps');
@@ -97,6 +98,7 @@ void main() {
   }
 
   setUp(() async {
+    TodayActiveDay.forget();
     await service.shutdownForTest();
     clearMemory();
   });

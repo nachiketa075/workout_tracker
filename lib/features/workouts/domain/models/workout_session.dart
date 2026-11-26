@@ -119,6 +119,12 @@ class WorkoutSession {
   int get totalSets =>
       exerciseSets.values.fold(0, (sum, sets) => sum + sets.length);
 
+  /// IDs of every set in this session.
+  Set<String> get setIds => {
+        for (final sets in exerciseSets.values)
+          for (final set in sets) set.id,
+      };
+
   /// Retrieves logged sets for a specific exercise in this session.
   List<WorkoutSet> getSetsForExercise(String exerciseName) =>
       List.unmodifiable(exerciseSets[exerciseName] ?? const []);

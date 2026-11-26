@@ -13,6 +13,7 @@ import '../../../../core/widgets/status_chip.dart';
 import '../../../achievements/data/in_memory_achievement_repository.dart';
 import '../../../achievements/domain/models/achievement.dart';
 import '../../../demo/data/demo_data_service.dart';
+import '../../../logging/data/in_memory_log_repository.dart';
 import '../../../logging/domain/models/workout_set.dart';
 import '../../../logging/presentation/widgets/set_details.dart';
 import '../../../today/data/in_memory_bodyweight_repository.dart';
@@ -76,6 +77,9 @@ class _HistorySessionDetailScreenState
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     InMemoryWorkoutSessionRepository.instance.deleteSession(session.id);
+    // Today's sets go too, so a deleted workout never comes back from the
+    // Today tab.
+    InMemoryLogRepository.instance.removeSets(session.setIds);
     InMemoryAchievementRepository.instance
         .removeAchievementsForSession(session.id);
     // Rebuild every tab (Today, History, Progress) from the updated data.
