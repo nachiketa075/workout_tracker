@@ -1,6 +1,6 @@
 # Workout Tracker: Project Summary
 
-_Last updated: 24 Nov 2026 (based on `main` at commit `9a88087`)._
+_Last updated: 30 Dec 2026 (weekly plan). Other sections are based on `main` at commit `9a88087` (24 Nov 2026)._
 
 ## What it is
 
@@ -19,18 +19,19 @@ All data stays on the phone. No account or server is needed.
 
 ## Weekly plan (current)
 
-| Day | Workout | Exercises |
+| Day | Workout | Exercises (sets × reps) |
 |---|---|---|
-| Monday | Back + Forearms | Deadlift, Lat Pulldown, Dumbbell Row / Seated Cable Row, Straight-Arm Pulldown, Wrist Curl, Reverse Wrist Curl |
-| Tuesday | Chest + Shoulders | Incline Dumbbell Press, Flat Bench Press, Decline Dumbbell Press, Pec Deck Fly, Smith Machine Shoulder Press, Dumbbell Lateral Raise |
-| Wednesday | Biceps + Triceps | Preacher Curl, Barbell Curl, Hammer Curl, Triceps Pushdown, Overhead Dumbbell Triceps Extension, Lying Dumbbell Triceps Extension |
-| Thursday | Legs | Barbell Back Squat, Leg Press, Leg Extension, Seated Leg Curl, Seated Calf Raise |
-| Friday | Back + Rear Delts | Lat Pulldown, T-Bar Row, Reverse Pec Deck, Dumbbell Shrugs |
-| Saturday | Chest + Shoulders | Incline Bench Press, Decline Dumbbell Press, Flat Dumbbell Press, Dumbbell Shoulder Press, Pec Deck Fly, Dumbbell Lateral Raise |
+| Monday | Back + Forearms | Deadlift 3 × 5, Pull-Ups 4 × 6–10, Dumbbell Row / Seated Cable Row 4 × 8–12, Lat Pulldown 3 × 8–12, Wrist Curl 2 × 12–15, Reverse Wrist Curl 2 × 12–15, Plank 3 × 30 sec |
+| Tuesday | Chest + Shoulders | Incline Dumbbell Press 3 × 6–10, Flat Bench Press 3 × 8–10, Weighted Dips 3 × 6–10, Dumbbell Shoulder Press 3 × 8–10, Dumbbell Lateral Raise 3 × 12–15, Lying Leg Raise 3 × 10–12 |
+| Wednesday | Biceps + Triceps | Barbell Curl 4 × 8–10, Hammer Curl 3 × 10–12, Triceps Pushdown 4 × 10–12, Overhead Dumbbell Triceps Extension 3 × 10–12, Crunches 3 × 15 |
+| Thursday | Legs | Barbell Back Squat 4 × 6–8, Leg Press 3 × 10–12, Seated Leg Curl 3 × 10–12, Seated Calf Raise 4 × 12–15, Bodyweight Squats 2 × 20–25, Side Plank 2 × 20 sec per side |
+| Friday | Back + Rear Delts | T-Bar Row 4 × 8–10, Chin-Ups 4 × 6–10, Seated Cable Row 3 × 10–12, Dumbbell Rear Delt Fly 3 × 12–15, Dumbbell Shrugs 3 × 12–15, Hanging Knee Raise 3 × 8–10 |
+| Saturday | Chest + Shoulders | Flat Bench Press 4 × 6–8, Incline Bench Press 2 × 8–10, Push-Ups 2 × 10–20, Dumbbell Shoulder Press 2 × 10–12, Dumbbell Lateral Raise 3 × 12–15, Walking Lunges 3 × 10 per leg, Crunches 3 × 15 |
 | Sunday | Complete Rest | – |
 
-- **Wednesday order** alternates by ISO week: Week A (odd weeks) does triceps first, Week B (even weeks) does biceps first.
-- **Push-Ups and Pull-Ups** are optional extras on any training day, added from the Today tab with **+ Push-Ups / + Pull-Ups**.
+- **Wednesday order** alternates by ISO week: Week A (odd weeks) does triceps first, Week B (even weeks) does biceps first. Crunches always come last.
+- **Push-Ups and Pull-Ups:** Pull-Ups are part of Monday's workout and Push-Ups part of Saturday's (stop 1–2 reps before failure). On every other day, Sunday included, each is an optional extra, added from the Today tab with **+ Push-Ups / + Pull-Ups**.
+- **Timed exercises:** Plank and Side Plank are logged by entering the seconds held in the reps field (Side Plank per side). **Weighted Dips:** log only the added weight.
 - **Plan changes keep your history:** dropped exercises are soft-deleted, and renamed days keep their earlier titles so older sessions still match.
 
 ## Features

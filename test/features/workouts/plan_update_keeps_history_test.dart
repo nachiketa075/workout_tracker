@@ -4,11 +4,13 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workout_tracker/core/database/app_database.dart';
+import 'package:workout_tracker/core/database/daos/plan_dao.dart';
 import 'package:workout_tracker/core/persistence/persistence_service.dart';
 import 'package:workout_tracker/core/persistence/storage/drift_storage.dart';
 import 'package:workout_tracker/features/achievements/data/in_memory_achievement_repository.dart';
 import 'package:workout_tracker/features/achievements/domain/services/personal_record_service.dart';
 import 'package:workout_tracker/features/logging/data/in_memory_log_repository.dart';
+import 'package:workout_tracker/features/logging/domain/models/exercise_equipment.dart';
 import 'package:workout_tracker/features/logging/domain/models/workout_set.dart';
 import 'package:workout_tracker/features/logging/domain/services/equipment_preferences.dart';
 import 'package:workout_tracker/features/today/data/in_memory_bodyweight_repository.dart';
@@ -64,6 +66,83 @@ const _previousPlan = [
       Exercise(name: 'Machine Shoulder Press', targetMuscle: 'Front Delts'),
     ],
   ),
+];
+
+/// The plan this update replaces: the exercises it drops, and Push-Ups and
+/// Pull-Ups, which were optional every day.
+const _planBeforeThisUpdate = [
+  DailyWorkout(
+    weekday: DateTime.monday,
+    dayName: 'Monday',
+    title: 'Back + Forearms',
+    exercises: [
+      Exercise(name: 'Straight-Arm Pulldown', targetMuscle: 'Lats'),
+      Exercise(name: 'Push-Ups', targetMuscle: 'Chest', isOptional: true),
+      Exercise(
+        name: 'Pull-Ups',
+        targetMuscle: 'Lats / Upper Back',
+        isOptional: true,
+      ),
+    ],
+  ),
+  DailyWorkout(
+    weekday: DateTime.tuesday,
+    dayName: 'Tuesday',
+    title: 'Chest + Shoulders',
+    exercises: [
+      Exercise(name: 'Decline Dumbbell Press', targetMuscle: 'Lower Chest'),
+      Exercise(name: 'Pec Deck Fly', targetMuscle: 'Overall Chest'),
+      Exercise(name: 'Smith Machine Shoulder Press', targetMuscle: 'Front Delts'),
+    ],
+  ),
+  DailyWorkout(
+    weekday: DateTime.wednesday,
+    dayName: 'Wednesday',
+    title: 'Biceps + Triceps',
+    exercises: [
+      Exercise(name: 'Preacher Curl', targetMuscle: 'Biceps'),
+      Exercise(name: 'Lying Dumbbell Triceps Extension', targetMuscle: 'Triceps'),
+    ],
+  ),
+  DailyWorkout(
+    weekday: DateTime.thursday,
+    dayName: 'Thursday',
+    title: 'Legs',
+    previousTitles: ['Legs + Abs'],
+    exercises: [Exercise(name: 'Leg Extension', targetMuscle: 'Quads')],
+  ),
+  DailyWorkout(
+    weekday: DateTime.friday,
+    dayName: 'Friday',
+    title: 'Back + Rear Delts',
+    previousTitles: ['Back + Shoulders + Abs'],
+    exercises: [
+      Exercise(name: 'Lat Pulldown', targetMuscle: 'Lats'),
+      Exercise(name: 'Reverse Pec Deck', targetMuscle: 'Rear Delts'),
+    ],
+  ),
+  DailyWorkout(
+    weekday: DateTime.saturday,
+    dayName: 'Saturday',
+    title: 'Chest + Shoulders',
+    exercises: [
+      Exercise(name: 'Flat Dumbbell Press', targetMuscle: 'Mid Chest'),
+      Exercise(name: 'Push-Ups', targetMuscle: 'Chest', isOptional: true),
+    ],
+  ),
+];
+
+/// Exercises the previous plan had and this one drops.
+const _droppedByThisUpdate = [
+  'Straight-Arm Pulldown',
+  'Decline Dumbbell Press',
+  'Pec Deck Fly',
+  'Smith Machine Shoulder Press',
+  'Preacher Curl',
+  'Lying Dumbbell Triceps Extension',
+  'Leg Extension',
+  'Reverse Pec Deck',
+  'Flat Dumbbell Press',
 ];
 
 WorkoutSet _set(String id, double kg, int reps) => WorkoutSet(
@@ -252,6 +331,123 @@ void main() {
             .weightKg,
         35,
       );
+    },
+  );
+
+  test(
+    "this update's dropped exercises keep their history, records and drafts",
+    () async {
+      await launch();
+      final history = [
+        _session(DateTime(2026, 12, 14), 'Back + Forearms', {
+          'Straight-Arm Pulldown': [_set('a1', 20, 12)],
+          'Pull-Ups': [_set('a2', 0, 5)],
+        }),
+        _session(DateTime(2026, 12, 15), 'Chest + Shoulders', {
+          'Decline Dumbbell Press': [_set('b1', 22, 10)],
+          'Pec Deck Fly': [_set('b2', 40, 12)],
+          'Smith Machine Shoulder Press': [_set('b3', 30, 10)],
+        }),
+        _session(DateTime(2026, 12, 16), 'Biceps + Triceps', {
+          'Preacher Curl — Barbell': [_set('c1', 25, 10)],
+          'Preacher Curl — Dumbbell': [_set('c2', 12, 10)],
+          'Lying Dumbbell Triceps Extension': [_set('c3', 12, 12)],
+        }),
+        _session(DateTime(2026, 12, 17), 'Legs', {
+          'Leg Extension': [_set('d1', 45, 12)],
+        }),
+        _session(DateTime(2026, 12, 18), 'Back + Rear Delts', {
+          'Lat Pulldown': [_set('e1', 50, 10)],
+          'Reverse Pec Deck': [_set('e2', 30, 15)],
+        }),
+        _session(DateTime(2026, 12, 19), 'Chest + Shoulders', {
+          'Flat Dumbbell Press': [_set('f1', 24, 10)],
+          'Push-Ups': [_set('f2', 0, 15)],
+        }),
+        // A heavier week, so the dropped exercises hold personal records.
+        _session(DateTime(2026, 12, 21), 'Back + Forearms', {
+          'Straight-Arm Pulldown': [_set('a3', 22.5, 12)],
+        }),
+        _session(DateTime(2026, 12, 23), 'Biceps + Triceps', {
+          'Preacher Curl — Barbell': [_set('c4', 27.5, 10)],
+        }),
+        _session(DateTime(2026, 12, 24), 'Legs', {
+          'Leg Extension': [_set('d2', 50, 12)],
+        }),
+        _session(DateTime(2026, 12, 25), 'Back + Rear Delts', {
+          'Reverse Pec Deck': [_set('e3', 35, 15)],
+        }),
+      ];
+      for (final session in history) {
+        sessions.saveSession(session);
+        PersonalRecordService.instance.evaluateAndRecordSessionPRs(
+          completedSession: session,
+          sessionRepository: sessions,
+          achievementRepository: records,
+        );
+      }
+      logs.addSet('Reverse Pec Deck', _set('draft', 37.5, 12));
+      bodyweight.setBodyweight(DateTime(2026, 12, 19), 71.8);
+      prefs.setDefaultBarWeight(15);
+      await service.saveNow();
+      final before = userData();
+      final recordedBefore = {
+        for (final a in records.getAllInInsertionOrder()) a.exerciseName,
+      };
+      for (final name in [
+        'Straight-Arm Pulldown',
+        'Leg Extension',
+        'Reverse Pec Deck',
+        'Preacher Curl — Barbell',
+      ]) {
+        expect(recordedBefore, contains(name), reason: 'records for $name');
+      }
+      await service.shutdownForTest();
+
+      // The device still has the previous plan stored.
+      final old = AppDatabase(NativeDatabase(file));
+      await old.planDao.sync(_planBeforeThisUpdate, DateTime(2026, 12, 26));
+      await old.close();
+
+      // Starting the updated app syncs the new plan…
+      final db = await launch();
+      final rows = await db.select(db.planExercises).get();
+      for (final name in _droppedByThisUpdate) {
+        final dropped = rows.where((r) => r.exerciseName == name).toList();
+        expect(dropped, isNotEmpty, reason: '$name rows are kept');
+        expect(dropped.every((r) => r.deletedAt != null), isTrue,
+            reason: '$name is soft-deleted, not removed');
+      }
+      PlanExerciseRow live(int weekday, String name) => rows.singleWhere(
+            (r) => r.id == PlanDao.exerciseIdFor(weekday, name),
+          );
+      expect(live(DateTime.monday, 'Pull-Ups').isOptional, isFalse);
+      expect(live(DateTime.monday, 'Pull-Ups').deletedAt, isNull);
+      expect(live(DateTime.saturday, 'Push-Ups').isOptional, isFalse);
+      expect(live(DateTime.saturday, 'Push-Ups').deletedAt, isNull);
+
+      // …and every logged set, record, draft and setting is unchanged.
+      expect(userData(), before);
+      expect(
+        sessions.getSessionById(history[2].id)!.exerciseSets.keys,
+        unorderedEquals([
+          'Preacher Curl — Barbell',
+          'Preacher Curl — Dumbbell',
+          'Lying Dumbbell Triceps Extension',
+        ]),
+      );
+      expect(logs.getSetsForExercise('Reverse Pec Deck'), hasLength(1));
+      // Preacher Curl history stays split by equipment.
+      expect(ExerciseEquipment.splitsHistory('Preacher Curl'), isTrue);
+      expect(
+        ExerciseEquipment.historyName(
+          'Preacher Curl',
+          ExerciseEquipment.barbell,
+        ),
+        'Preacher Curl — Barbell',
+      );
+      expect(ExerciseEquipment.exerciseNameOf('Preacher Curl — Dumbbell'),
+          'Preacher Curl');
     },
   );
 

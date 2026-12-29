@@ -7,6 +7,7 @@ import '../../../../core/widgets/status_chip.dart';
 import '../../../workouts/domain/models/exercise.dart';
 import '../../../workouts/domain/models/exercise_history_comparison.dart';
 import '../../../workouts/domain/models/progression_suggestion.dart';
+import '../../../workouts/presentation/prescription_label.dart';
 import '../../../workouts/presentation/widgets/intensity_chip.dart';
 
 /// Clean light elevated exercise card with clear hierarchy:
@@ -28,13 +29,6 @@ class ExerciseCard extends StatelessWidget {
   final ExerciseHistoryComparison? comparison;
   final VoidCallback? onTap;
   final int loggedSetCount;
-
-  /// e.g. '3 Sets × 6–10 Reps'; optional exercises are marked as a suggestion.
-  static String _prescriptionLabel(Exercise exercise) {
-    final sets = exercise.sets!;
-    final label = '$sets ${sets == 1 ? 'Set' : 'Sets'} × ${exercise.reps} Reps';
-    return exercise.isOptional ? 'Suggested: $label' : label;
-  }
 
   Color _getSuggestionColor(ProgressionTrend trend) {
     switch (trend) {
@@ -125,7 +119,7 @@ class ExerciseCard extends StatelessWidget {
                     if (exercise.hasPrescription) ...[
                       const SizedBox(height: 2),
                       Text(
-                        _prescriptionLabel(exercise),
+                        prescriptionLabel(exercise),
                         style: AppTypography.labelMedium.copyWith(
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),

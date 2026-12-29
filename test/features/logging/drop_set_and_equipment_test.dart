@@ -27,6 +27,7 @@ import 'package:workout_tracker/features/today/presentation/screens/today_screen
 import 'package:workout_tracker/features/workouts/data/in_memory_workout_session_repository.dart';
 import 'package:workout_tracker/features/workouts/domain/models/exercise.dart';
 import 'package:workout_tracker/features/workouts/domain/models/workout_session.dart';
+import 'package:workout_tracker/features/workouts/domain/services/session_editor.dart';
 import 'package:workout_tracker/features/today/domain/today_active_day.dart';
 
 const _preacherCurl = Exercise(name: 'Preacher Curl', targetMuscle: 'Biceps');
@@ -571,29 +572,9 @@ void main() {
     });
 
     testWidgets(
-      'Preacher Curl history is kept per equipment; barbell exercises '
-      'keep one history',
+      'a barbell exercise completed from Today keeps one history',
       (tester) async {
         prefs.setDefaultBarWeight(20);
-        sessions.saveSession(
-          _session('last-week', DateTime(2026, 11, 4), {
-            'Preacher Curl — Dumbbell': [
-              const WorkoutSet(
-                id: 'p1',
-                weightKg: 12,
-                reps: 10,
-                easyReps: 4,
-                mediumReps: 4,
-                hardReps: 2,
-                equipment: ExerciseEquipment.dumbbell,
-              ),
-            ],
-          }),
-        );
-        logs.addSet(
-          'Preacher Curl',
-          _barbellSet.copyWith(id: 'pb', weightKg: 30, rodWeightKg: 15),
-        );
         logs.addSet('Barbell Curl', _barbellSet);
 
         tester.view.physicalSize = const Size(400, 2400);
@@ -614,14 +595,60 @@ void main() {
         await tester.tap(complete);
         await tester.pumpAndSettle();
 
-        final today = sessions.getAllSessions().first;
-        expect(
-          today.exerciseSets.keys,
-          containsAll(['Preacher Curl — Barbell', 'Barbell Curl']),
-        );
+        final today = sessions.getAllSessions().single;
+        expect(today.exerciseSets.keys, ['Barbell Curl']);
         expect(
           today.exerciseSets.keys,
           isNot(contains('Barbell Curl — Barbell')),
+        );
+      },
+    );
+
+    test(
+      'Preacher Curl history is kept per equipment when an old workout is '
+      'edited',
+      () {
+        // Preacher Curl left the plan, but its history stays editable.
+        final lastWeek = _session('last-week', DateTime(2026, 11, 4), {
+          'Preacher Curl — Dumbbell': [
+            const WorkoutSet(
+              id: 'p1',
+              weightKg: 12,
+              reps: 10,
+              easyReps: 4,
+              mediumReps: 4,
+              hardReps: 2,
+              equipment: ExerciseEquipment.dumbbell,
+            ),
+          ],
+        });
+        final thisWeek = _session('this-week', DateTime(2026, 11, 11), {
+          'Barbell Curl': [_barbellSet],
+        });
+        sessions.saveSession(lastWeek);
+        sessions.saveSession(thisWeek);
+
+        final editor = SessionEditor(thisWeek);
+        editor.addSet(
+          'Preacher Curl',
+          _barbellSet.copyWith(id: 'pb', weightKg: 30, rodWeightKg: 15),
+        );
+        final edited = editor.buildSession();
+        editor.dispose();
+        sessions.saveSession(edited);
+        PersonalRecordService.instance.recalculateFrom(
+          from: lastWeek.date,
+          sessionRepository: sessions,
+          achievementRepository: records,
+        );
+
+        expect(
+          sessions.getSessionById('this-week')!.exerciseSets.keys,
+          unorderedEquals(['Barbell Curl', 'Preacher Curl — Barbell']),
+        );
+        expect(
+          sessions.getSessionById('last-week')!.exerciseSets.keys,
+          ['Preacher Curl — Dumbbell'],
         );
         expect(
           records.getAllAchievements().where((a) => a.type.name == 'weightPR'),

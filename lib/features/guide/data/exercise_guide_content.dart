@@ -125,39 +125,11 @@ abstract final class ExerciseGuideLibrary {
         'Choose a weight you can pause at the top.',
       ],
     ),
-    'Straight-Arm Pulldown': ExerciseGuideContent(
-      overview:
-          'A cable isolation exercise for the lats. Keeping the arms long takes '
-          'the biceps out so the lats pull the arms down.',
-      startingPosition:
-          'Face a high cable with a straight bar or rope. Step back, hinge '
-          'slightly at the hips and hold the bar at about head height with arms '
-          'almost straight.',
-      steps: [
-        'Brace your core and set your shoulders down.',
-        'Sweep the bar down in an arc toward your thighs, keeping a fixed, slight '
-            'bend in the elbows.',
-        'Squeeze the lats when the bar reaches your thighs.',
-        'Return slowly along the same arc until you feel a lat stretch.',
-      ],
-      focusCues: [
-        'Feel the pull along the outer back, not in the triceps.',
-        'Think of pushing the bar down with your armpits.',
-      ],
-      commonMistakes: [
-        'Bending the elbows and turning it into a triceps pushdown.',
-        'Rocking the torso to move the weight.',
-      ],
-      safety: [
-        'Use a light, controllable load; this is a feel exercise.',
-        'Keep a neutral spine in the hip hinge.',
-      ],
-    ),
     'Pull-Ups': ExerciseGuideContent(
       overview:
           'A bodyweight vertical pull for the lats and teres major, with the '
-          'biceps and brachialis assisting. A regular exercise on Friday and an '
-          'optional extra on other days.',
+          'biceps and brachialis assisting. Part of Monday’s workout and an '
+          'optional extra on the other days.',
       startingPosition:
           'Hang from a bar with an overhand grip slightly wider than '
           'shoulder-width, arms straight and core braced.',
@@ -228,30 +200,93 @@ abstract final class ExerciseGuideLibrary {
         'Keep the neck neutral; don’t jut the chin forward.',
       ],
     ),
-    'Reverse Pec Deck': ExerciseGuideContent(
+    'Chin-Ups': ExerciseGuideContent(
       overview:
-          'A machine isolation exercise for the rear delts that balances all the '
-          'pressing work.',
+          'A bodyweight vertical pull with the palms facing you. The underhand '
+          'grip brings the biceps in more than a pull-up, so it trains the lats '
+          'and biceps together.',
       startingPosition:
-          'Sit facing the pad with your chest against it. Hold the handles at '
-          'shoulder height with arms extended and a slight elbow bend.',
+          'Hang from a bar with an underhand grip about shoulder-width apart, '
+          'arms straight, legs still and core braced.',
       steps: [
-        'Open the arms out wide in an arc.',
-        'Pause when the arms are in line with your body.',
-        'Return slowly.',
+        'Pull the shoulders down and back to start the movement.',
+        'Drive the elbows down toward your sides until your chin clears the '
+            'bar.',
+        'Pause briefly at the top with the chest up.',
+        'Lower slowly until the arms are straight again.',
+      ],
+      focusCues: [
+        'Feel the lats under the armpits and the biceps working together.',
+        'Think about pulling your chest up to the bar, not your chin over it.',
+      ],
+      commonMistakes: [
+        'Kicking or swinging to get up.',
+        'Doing half reps without straightening the arms at the bottom.',
+        'Craning the neck to reach the bar.',
+      ],
+      safety: [
+        'Use an assisted machine or a band if you can’t do clean reps yet.',
+        'Control the descent to protect the elbows; stop if they ache.',
+      ],
+    ),
+    'Seated Cable Row': ExerciseGuideContent(
+      overview:
+          'A seated cable row for the lats and middle back, on Friday. It is '
+          'logged separately from Monday’s Dumbbell Row / Seated Cable Row.',
+      startingPosition:
+          'Sit tall on the bench with your feet on the platform and knees soft. '
+          'Hold the handle with arms straight and your chest up.',
+      steps: [
+        'Set your shoulder blades back and brace your core.',
+        'Pull the handle to your stomach, driving the elbows back past your '
+            'sides.',
+        'Squeeze your mid back for a moment.',
+        'Let the arms straighten slowly and feel the shoulder blades stretch '
+            'forward, keeping the torso upright.',
+      ],
+      focusCues: [
+        'Think “elbows back”, not “hands in”, to feel the lats and mid back.',
+        'Keep your torso still; only the arms and shoulder blades move.',
+      ],
+      commonMistakes: [
+        'Leaning far back to move the weight.',
+        'Rounding the lower back as the handle goes forward.',
+        'Shrugging the shoulders toward the ears.',
+      ],
+      safety: [
+        'Keep your back neutral throughout; lower the weight if it rounds.',
+        'Choose a weight you can pause at your stomach.',
+      ],
+    ),
+    'Dumbbell Rear Delt Fly': ExerciseGuideContent(
+      overview:
+          'A bent-over dumbbell fly for the rear delts, the back of the '
+          'shoulders, which balances all the pressing work.',
+      startingPosition:
+          'Hold light dumbbells and hinge forward at the hips until your torso '
+          'is nearly parallel to the floor, back flat and knees soft. Let the '
+          'dumbbells hang below your chest with a slight bend in the elbows.',
+      steps: [
+        'Raise the arms out to the sides in a wide arc, leading with the '
+            'elbows.',
+        'Stop when the arms are about level with your body.',
+        'Pause briefly, then lower slowly.',
       ],
       focusCues: [
         'Feel the back of the shoulders; keep the arc wide.',
+        'Push the dumbbells out toward the walls rather than up.',
       ],
       commonMistakes: [
         'Squeezing the shoulder blades hard and turning it into a row.',
-        'Using momentum.',
+        'Standing up as you lift to swing the weight.',
+        'Bending the elbows more and more during the set.',
       ],
       safety: [
-        'Use light loads and smooth reps.',
+        'Use light dumbbells and smooth reps.',
+        'Keep a flat back in the hinge; rest your forehead on an incline '
+            'bench if your lower back tires.',
       ],
     ),
-
     // ------------------------------------------------------------ Forearms --
     'Wrist Curl': ExerciseGuideContent(
       overview:
@@ -388,83 +423,46 @@ abstract final class ExerciseGuideLibrary {
         'Keep the thumbs wrapped around the bar.',
       ],
     ),
-    'Flat Dumbbell Press': ExerciseGuideContent(
+    'Weighted Dips': ExerciseGuideContent(
       overview:
-          'A dumbbell press on a flat bench that trains the whole chest, with a '
-          'deeper stretch and freer path than a barbell.',
+          'A heavy bodyweight press on parallel bars with extra weight from a '
+          'dip belt or a dumbbell held between the feet. Leaning forward puts '
+          'the emphasis on the lower chest, with the triceps and front delts '
+          'helping. Log only the weight you add, not your bodyweight.',
       startingPosition:
-          'Lie on a flat bench with the dumbbells at chest level, shoulder blades '
-          'back and down, feet flat.',
+          'Attach the weight, then grip the bars and press up until your arms '
+          'are straight and your shoulders are down, away from your ears. Bend '
+          'the knees slightly and lean the torso a little forward.',
       steps: [
-        'Press the dumbbells up and slightly together.',
-        'Lower slowly to a comfortable stretch beside the chest.',
-        'Keep the forearms vertical throughout.',
+        'Lower yourself by bending the elbows, keeping them at about 45° from '
+            'your body.',
+        'Stop when you feel a stretch in the lower chest, about when the upper '
+            'arms are parallel to the floor.',
+        'Press back up until the arms are straight, keeping the forward lean.',
       ],
       focusCues: [
-        'Squeeze the chest as the dumbbells rise.',
+        'Feel the lower edge of the chest stretch at the bottom and drive you '
+            'up.',
+        'Keep the shoulders pulled down throughout.',
       ],
       commonMistakes: [
-        'Lowering too deep and straining the shoulders.',
-        'Letting the dumbbells drift apart or forward.',
+        'Dropping too deep, so the shoulders roll forward.',
+        'Staying bolt upright, which turns it into a triceps exercise.',
+        'Swinging the legs or bouncing out of the bottom.',
+        'Adding weight before you can do clean bodyweight reps.',
       ],
       safety: [
-        'Bring the dumbbells back to your thighs before sitting up.',
-      ],
-    ),
-    'Decline Dumbbell Press': ExerciseGuideContent(
-      overview:
-          'A press with the head lower than the hips. The decline emphasises the '
-          'lower (sternocostal) fibres of the chest.',
-      startingPosition:
-          'Secure your legs on a decline bench (about 15–30°). Hold the dumbbells '
-          'over the lower chest, shoulder blades back and down.',
-      steps: [
-        'Lower the dumbbells to the sides of the lower chest.',
-        'Press up and slightly together over the lower chest.',
-        'Control the descent on every rep.',
-      ],
-      focusCues: [
-        'Focus on the lower edge of the chest squeezing.',
-      ],
-      commonMistakes: [
-        'Letting the dumbbells drift toward your face.',
-        'Using too steep a decline.',
-      ],
-      safety: [
-        'Get in and out of the bench carefully; ask someone to hand you the '
-            'dumbbells if needed.',
-        'If you feel pressure in your head, reduce the angle.',
-      ],
-    ),
-    'Pec Deck Fly': ExerciseGuideContent(
-      overview:
-          'A machine fly that isolates the chest by bringing the arms together in '
-          'an arc, without the triceps.',
-      startingPosition:
-          'Adjust the seat so the handles are at chest height. Sit with your back '
-          'flat on the pad and a slight bend in the elbows.',
-      steps: [
-        'Squeeze the arms together in a wide arc in front of your chest.',
-        'Hold the squeeze for a moment.',
-        'Open slowly until you feel a stretch across the chest, without the '
-            'shoulders rolling forward.',
-      ],
-      focusCues: [
-        'Imagine hugging a large tree with your chest.',
-      ],
-      commonMistakes: [
-        'Pushing with the hands instead of squeezing with the chest.',
-        'Opening too far and straining the front of the shoulder.',
-      ],
-      safety: [
-        'Keep the stretch within a comfortable range.',
-        'Use light-to-moderate loads with control.',
+        'Master bodyweight dips first, then add weight in small steps.',
+        'Stop if you feel pain at the front of the shoulder, and reduce the '
+            'depth next time.',
+        'Step down from the bars carefully with the weight still attached.',
       ],
     ),
     'Push-Ups': ExerciseGuideContent(
       overview:
           'A bodyweight press for the chest, triceps, front delts and serratus '
-          'anterior. An optional daily extra.',
+          'anterior. Part of Saturday’s workout, where you stop 1–2 reps before '
+          'failure, and an optional extra on the other days.',
       startingPosition:
           'Hands slightly wider than shoulders, body in a straight line from head '
           'to heels, core and glutes tight.',
@@ -488,30 +486,6 @@ abstract final class ExerciseGuideLibrary {
     ),
 
     // ----------------------------------------------------------- Shoulders --
-    'Smith Machine Shoulder Press': ExerciseGuideContent(
-      overview:
-          'An overhead press on a guided bar that mainly trains the front delts, '
-          'with help from the side delts and triceps.',
-      startingPosition:
-          'Set an upright bench under the bar so it lines up with your chin. Grip '
-          'slightly wider than shoulders, forearms vertical.',
-      steps: [
-        'Unrack and lower the bar to about chin level.',
-        'Press straight up until the arms are nearly straight.',
-        'Lower under control back to chin level.',
-      ],
-      focusCues: [
-        'Feel the front of the shoulders drive the bar up.',
-      ],
-      commonMistakes: [
-        'Arching the lower back off the bench.',
-        'Lowering the bar behind the neck.',
-      ],
-      safety: [
-        'Set the Smith machine safety stops.',
-        'Keep the ribs down and the core braced.',
-      ],
-    ),
     'Dumbbell Shoulder Press': ExerciseGuideContent(
       overview:
           'An overhead press with dumbbells. It mainly trains the front delts, '
@@ -565,30 +539,6 @@ abstract final class ExerciseGuideLibrary {
     ),
 
     // ---------------------------------------------------------------- Arms --
-    'Preacher Curl': ExerciseGuideContent(
-      overview:
-          'A curl with the upper arms supported on an angled pad, which stops '
-          'cheating and keeps tension on the biceps.',
-      startingPosition:
-          'Sit at the preacher bench with the backs of your upper arms flat on '
-          'the pad. Hold an EZ bar or dumbbells with palms up.',
-      steps: [
-        'Curl the weight up while keeping the upper arms on the pad.',
-        'Squeeze the biceps at the top.',
-        'Lower slowly until the arms are almost straight.',
-      ],
-      focusCues: [
-        'Feel the biceps shorten as you curl; keep the wrists neutral.',
-      ],
-      commonMistakes: [
-        'Lifting the elbows off the pad.',
-        'Dropping quickly into the bottom position.',
-      ],
-      safety: [
-        'Keep a slight bend at the bottom; don’t let the elbow over-straighten.',
-        'Use a weight you can lower under control.',
-      ],
-    ),
     'Barbell Curl': ExerciseGuideContent(
       overview:
           'A standing curl that trains both heads of the biceps with a stable, '
@@ -683,29 +633,6 @@ abstract final class ExerciseGuideLibrary {
         'Keep a firm grip on the dumbbell.',
       ],
     ),
-    'Lying Dumbbell Triceps Extension': ExerciseGuideContent(
-      overview:
-          'A lying extension that trains all three triceps heads with the '
-          'shoulders supported.',
-      startingPosition:
-          'Lie on a flat bench holding dumbbells above your shoulders, palms '
-          'facing each other.',
-      steps: [
-        'Bend the elbows to lower the dumbbells beside your head.',
-        'Keep the upper arms still and pointing up.',
-        'Straighten the elbows to return.',
-      ],
-      focusCues: [
-        'Only the forearms move; feel the triceps lengthen and contract.',
-      ],
-      commonMistakes: [
-        'Moving the upper arms and turning it into a press.',
-        'Lowering too fast.',
-      ],
-      safety: [
-        'Use light loads and keep the dumbbells clear of your face.',
-      ],
-    ),
 
     // ---------------------------------------------------------------- Legs --
     'Barbell Back Squat': ExerciseGuideContent(
@@ -760,27 +687,6 @@ abstract final class ExerciseGuideLibrary {
         'Keep the knees in line with the toes.',
       ],
     ),
-    'Leg Extension': ExerciseGuideContent(
-      overview: 'A machine isolation exercise for the quadriceps.',
-      startingPosition:
-          'Sit with your knee lined up with the machine’s pivot and the pad on '
-          'your lower shin. Hold the handles.',
-      steps: [
-        'Straighten the knees to lift the pad.',
-        'Squeeze the quads at the top for a moment.',
-        'Lower slowly.',
-      ],
-      focusCues: [
-        'Feel the front of the thighs contract.',
-      ],
-      commonMistakes: [
-        'Kicking the weight up.',
-        'Lifting the hips off the seat.',
-      ],
-      safety: [
-        'Use a controlled tempo; reduce the load if your knees hurt.',
-      ],
-    ),
     'Seated Leg Curl': ExerciseGuideContent(
       overview:
           'A seated machine exercise that isolates the hamstrings by bending the '
@@ -827,6 +733,205 @@ abstract final class ExerciseGuideLibrary {
       safety: [
         'Control the bottom stretch to protect the Achilles tendon.',
         'Re-engage the safety lever before getting off the machine.',
+      ],
+    ),
+    'Bodyweight Squats': ExerciseGuideContent(
+      overview:
+          'A light, high-rep squat with no added weight to finish leg day. It '
+          'keeps blood flowing through the quads and glutes and practises a '
+          'clean squat pattern.',
+      startingPosition:
+          'Stand with feet about shoulder-width apart, toes turned slightly '
+          'out. Hold your arms out in front or clasp your hands at your chest.',
+      steps: [
+        'Bend at the hips and knees together and sit down between your heels.',
+        'Go as deep as you can while keeping your heels down and chest up.',
+        'Stand back up by driving through the whole foot.',
+        'Keep a steady rhythm; don’t rest at the top.',
+      ],
+      focusCues: [
+        'Feel the quads and glutes do the work on the way up.',
+        'Push your knees out in line with your toes.',
+      ],
+      commonMistakes: [
+        'Knees caving in as you stand up.',
+        'Heels lifting off the floor.',
+        'Rushing so the reps get shallower as you tire.',
+      ],
+      safety: [
+        'Squat only as deep as you can with a flat back and heels down.',
+        'Stop if you feel sharp knee pain.',
+      ],
+    ),
+    'Walking Lunges': ExerciseGuideContent(
+      overview:
+          'Alternating forward lunges that travel across the floor. They train '
+          'the quads and glutes one leg at a time, with the hamstrings and '
+          'inner thighs helping, and challenge your balance. The reps are per '
+          'leg.',
+      startingPosition:
+          'Stand tall with feet hip-width apart, holding dumbbells at your sides '
+          'or with your hands on your hips. Leave a clear path in front of you.',
+      steps: [
+        'Take a long step forward and lower your back knee toward the floor.',
+        'Stop just before the knee touches, with the front shin roughly '
+            'vertical.',
+        'Drive through the front heel to stand and bring the back foot '
+            'forward into the next step.',
+        'Alternate legs until each leg has done its reps.',
+      ],
+      focusCues: [
+        'Feel the front leg’s glute and quad push you up.',
+        'Keep your torso upright and your hips level.',
+      ],
+      commonMistakes: [
+        'Taking short steps, so the front knee shoots far past the toes.',
+        'Letting the front knee cave inward.',
+        'Leaning forward and pushing off the back foot.',
+      ],
+      safety: [
+        'Use a clear, flat path and start without weights.',
+        'Shorten the step or switch to static lunges if your balance is off.',
+      ],
+    ),
+
+    // ---------------------------------------------------------------- Core --
+    'Plank': ExerciseGuideContent(
+      overview:
+          'A timed hold that trains the abs and deep core to keep your spine '
+          'steady. Log the seconds you hold in the reps field.',
+      startingPosition:
+          'Rest on your forearms and toes, elbows under your shoulders, body in '
+          'a straight line from head to heels.',
+      steps: [
+        'Brace your abs as if about to be poked in the stomach.',
+        'Squeeze your glutes and tuck the pelvis slightly.',
+        'Hold the position and breathe steadily for the set time.',
+        'Rest, then repeat for the remaining sets.',
+      ],
+      focusCues: [
+        'Feel the front of the stomach working, not the lower back.',
+        'Push the floor away with your forearms.',
+      ],
+      commonMistakes: [
+        'Letting the hips sag toward the floor.',
+        'Lifting the hips high into an inverted V.',
+        'Holding your breath.',
+      ],
+      safety: [
+        'Stop the set if your lower back starts to ache.',
+        'Drop to your knees to hold good form when you tire.',
+      ],
+    ),
+    'Side Plank': ExerciseGuideContent(
+      overview:
+          'A timed hold on one side that trains the obliques and keeps the '
+          'trunk steady sideways. The time is per side: hold one side, then the '
+          'other, and log the seconds per side in the reps field.',
+      startingPosition:
+          'Lie on your side with your elbow under your shoulder and your feet '
+          'stacked, or staggered for more balance.',
+      steps: [
+        'Lift your hips until your body forms a straight line from head to '
+            'feet.',
+        'Hold for the set time, breathing steadily.',
+        'Lower with control, then switch sides and hold for the same time.',
+      ],
+      focusCues: [
+        'Feel the side of the waist nearest the floor working.',
+        'Push your hips up and slightly forward.',
+      ],
+      commonMistakes: [
+        'Letting the hips drop toward the floor.',
+        'Rolling the chest forward or back.',
+        'Shrugging the supporting shoulder toward the ear.',
+      ],
+      safety: [
+        'Keep the elbow directly under the shoulder to protect it.',
+        'Bend the bottom knee to the floor if the full version is too hard.',
+      ],
+    ),
+    'Crunches': ExerciseGuideContent(
+      overview:
+          'A short-range curl that trains the abs (rectus abdominis) by '
+          'bending the upper spine, with the obliques helping.',
+      startingPosition:
+          'Lie on your back with knees bent and feet flat on the floor. Rest '
+          'your fingertips lightly behind your ears or cross your arms over '
+          'your chest.',
+      steps: [
+        'Breathe out and curl your head and shoulders off the floor, bringing '
+            'your ribs toward your hips.',
+        'Pause and squeeze your abs at the top.',
+        'Lower slowly until your shoulders touch the floor.',
+      ],
+      focusCues: [
+        'Feel the abs shorten; think of curling, not sitting up.',
+        'Keep your lower back on the floor throughout.',
+      ],
+      commonMistakes: [
+        'Pulling on your head with your hands.',
+        'Swinging up using momentum.',
+        'Sitting all the way up, which shifts work to the hip flexors.',
+      ],
+      safety: [
+        'Keep your neck relaxed and your chin slightly tucked.',
+        'Move slowly; speed is not the goal.',
+      ],
+    ),
+    'Lying Leg Raise': ExerciseGuideContent(
+      overview:
+          'A leg raise on the floor that trains the abs, especially toward the '
+          'lower part, with the hip flexors lifting the legs.',
+      startingPosition:
+          'Lie on your back with legs straight, or with a slight knee bend, and '
+          'your hands flat beside you or under your hips.',
+      steps: [
+        'Press your lower back into the floor and brace your abs.',
+        'Raise your legs until they point roughly at the ceiling.',
+        'Curl your pelvis slightly off the floor at the top.',
+        'Lower your legs slowly, stopping before the lower back arches.',
+      ],
+      focusCues: [
+        'Feel the lower abs curl your pelvis up, not just the legs lifting.',
+        'Keep your lower back in contact with the floor as the legs lower.',
+      ],
+      commonMistakes: [
+        'Arching the lower back as the legs come down.',
+        'Dropping the legs quickly.',
+        'Swinging the legs up with momentum.',
+      ],
+      safety: [
+        'Bend your knees more if your lower back lifts off the floor.',
+        'Stop if you feel lower-back pain.',
+      ],
+    ),
+    'Hanging Knee Raise': ExerciseGuideContent(
+      overview:
+          'A hanging core exercise that trains the abs, with the hip flexors '
+          'helping, and also builds grip.',
+      startingPosition:
+          'Hang from a pull-up bar with an overhand grip, arms straight, '
+          'shoulders slightly engaged and legs still.',
+      steps: [
+        'Brace your abs and stop any swinging.',
+        'Bring your knees up toward your chest, curling your pelvis toward '
+            'your ribs.',
+        'Pause briefly at the top.',
+        'Lower your legs slowly until they hang straight.',
+      ],
+      focusCues: [
+        'Feel the abs curl your pelvis up; the knees just follow.',
+        'Keep the upper body still.',
+      ],
+      commonMistakes: [
+        'Swinging the body to get the knees up.',
+        'Only lifting the thighs without curling the pelvis.',
+        'Dropping the legs quickly.',
+      ],
+      safety: [
+        'Use straps or a captain’s chair if your grip gives out first.',
+        'Step down carefully at the end of the set.',
       ],
     ),
   };

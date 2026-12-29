@@ -39,6 +39,18 @@ class GuideExercise {
 
   String get name => exercise.name;
 
+  /// Days the plan offers this exercise as an optional extra.
+  List<String> get optionalDayNames => [
+        for (final p in prescriptions)
+          if (p.exercise.isOptional) ...p.dayNames,
+      ];
+
+  /// Days this exercise is part of the workout itself.
+  List<String> get compulsoryDayNames => [
+        for (final p in prescriptions)
+          if (!p.exercise.isOptional) ...p.dayNames,
+      ];
+
   Set<MuscleRegion> get primaryRegions => {
         for (final label in exercise.primaryMuscles)
           ...?MuscleAtlas.targetFor(label)?.regions,
@@ -75,6 +87,9 @@ class GuideExercise {
 
 /// Read-only view of the workout plan for the Guide.
 abstract final class GuideCatalog {
+  /// Every day of the week, in weekly order.
+  static List<DailyWorkout> get days => WorkoutSchedule.weeklySchedule;
+
   /// Training days (rest days excluded), in weekly order.
   static List<DailyWorkout> get trainingDays => [
         for (final day in WorkoutSchedule.weeklySchedule)

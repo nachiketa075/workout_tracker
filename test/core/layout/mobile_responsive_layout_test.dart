@@ -40,7 +40,7 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
-        // Wednesday 2026-11-11: Biceps + Triceps (6 exercises + 2 optional)
+        // Wednesday 2026-11-11: Biceps + Triceps (5 exercises + 2 optional), Week B
         final wednesday = DateTime(2026, 11, 11);
         InMemoryLogRepository.instance.addSet(
           'Barbell Curl',
@@ -66,13 +66,13 @@ void main() {
         expect(find.text('TODAY'), findsOneWidget);
         expect(find.text('Wednesday, Nov 11'), findsOneWidget);
         expect(find.text('Biceps + Triceps'), findsOneWidget);
-        // Optional extras are added manually, so 6 are listed.
-        expect(find.text('6 exercises'), findsOneWidget);
+        // Optional extras are added manually, so 5 are listed.
+        expect(find.text('5 exercises'), findsOneWidget);
         expect(find.byKey(const ValueKey('add_extras_card')), findsOneWidget);
         expect(find.text("Today's check-in"), findsOneWidget);
         expect(find.text("TODAY'S WORKOUT"), findsOneWidget);
         expect(find.text('01'), findsOneWidget);
-        expect(find.text('Preacher Curl'), findsOneWidget);
+        expect(find.text('Barbell Curl'), findsOneWidget);
         expect(find.text('No sets logged'), findsWidgets);
         expect(find.text('1 set logged'), findsOneWidget);
 
@@ -102,7 +102,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.text('Bodyweight'), findsOneWidget);
-        expect(find.text('Preacher Curl'), findsOneWidget);
+        expect(find.text('Barbell Curl'), findsOneWidget);
       },
     );
 

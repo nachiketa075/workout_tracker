@@ -195,7 +195,8 @@ class DemoDataService {
 
   /// Starting weight (kg), weekly weight increase (kg), and top-set reps for
   /// each scheduled exercise. Exercises with no weight step add a rep each
-  /// week instead.
+  /// week instead. Bodyweight and core moves start at 0 kg; for timed holds
+  /// (Plank, Side Plank) the "reps" are seconds, as they are logged.
   static const Map<String, _ExerciseProfile> _profiles = {
     // Monday — Back + Forearms
     'Pull-Ups': _ExerciseProfile(0, 0, 8, repStep: 1),
@@ -206,7 +207,13 @@ class DemoDataService {
     'Straight-Arm Pulldown': _ExerciseProfile(20, 2.5, 12),
     'Wrist Curl': _ExerciseProfile(10, 0, 12, repStep: 1),
     'Reverse Wrist Curl': _ExerciseProfile(7.5, 0, 12, repStep: 1),
+    'Plank': _ExerciseProfile(0, 0, 30, repStep: 5),
     // Tuesday / Saturday — Chest + Shoulders
+    // Weighted Dips log only the added weight, so they start from none.
+    'Weighted Dips': _ExerciseProfile(0, 2.5, 8),
+    'Lying Leg Raise': _ExerciseProfile(0, 0, 10, repStep: 1),
+    'Walking Lunges': _ExerciseProfile(0, 0, 10, repStep: 1),
+    'Crunches': _ExerciseProfile(0, 0, 15, repStep: 1),
     'Incline Dumbbell Press': _ExerciseProfile(20, 2, 10),
     'Incline Smith Machine Press': _ExerciseProfile(40, 2.5, 10),
     'Flat Bench Press': _ExerciseProfile(60, 2.5, 8, sets: 4),
@@ -231,7 +238,7 @@ class DemoDataService {
         _ExerciseProfile(12, 0, 10, repStep: 1),
     'Dumbbell Hammer Curl': _ExerciseProfile(14, 0, 10, repStep: 1),
     'Alternating Dumbbell Curl': _ExerciseProfile(12, 0, 10, repStep: 1),
-    // Thursday — Legs + Abs
+    // Thursday — Legs
     'Barbell Back Squat': _ExerciseProfile(70, 5, 6, sets: 4),
     'Lunges': _ExerciseProfile(16, 2, 10),
     'Leg Extension': _ExerciseProfile(45, 5, 12),
@@ -239,7 +246,13 @@ class DemoDataService {
     'Seated Calf Raise': _ExerciseProfile(40, 5, 15),
     'Leg Press': _ExerciseProfile(100, 10, 12),
     'Hanging Leg Raise': _ExerciseProfile(0, 0, 10, repStep: 1),
+    'Bodyweight Squats': _ExerciseProfile(0, 0, 20, repStep: 1, sets: 2),
+    'Side Plank': _ExerciseProfile(0, 0, 20, repStep: 5, sets: 2),
     // Friday — Back + Rear Delts
+    'Chin-Ups': _ExerciseProfile(0, 0, 7, repStep: 1, sets: 4),
+    'Seated Cable Row': _ExerciseProfile(40, 2.5, 10),
+    'Dumbbell Rear Delt Fly': _ExerciseProfile(6, 0, 12, repStep: 1),
+    'Hanging Knee Raise': _ExerciseProfile(0, 0, 8, repStep: 1),
     'Chest-Supported T-Bar Row': _ExerciseProfile(40, 5, 10),
     'Neutral-Grip Lat Pulldown': _ExerciseProfile(50, 2.5, 10),
     'Chest-Supported Dumbbell Row': _ExerciseProfile(22, 2, 10),

@@ -27,11 +27,39 @@ class GuideScreen extends StatelessWidget {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
   }
 
+  /// When an optional extra can be added, e.g. 'Every day', or 'Every day
+  /// except Saturday, where it’s part of the workout'.
+  static String optionalDaysNote(GuideExercise exercise) {
+    final optional = exercise.optionalDayNames;
+    final compulsory = exercise.compulsoryDayNames;
+    final dayCount = GuideCatalog.days.length;
+    if (optional.length == dayCount) return 'Every day';
+    if ({...optional, ...compulsory}.length == dayCount) {
+      return 'Every day except ${_joinDays(compulsory)}, where it’s part of '
+          'the workout';
+    }
+    return 'Optional on ${_joinDays(optional)}';
+  }
+
+  /// 'Monday', 'Monday and Friday', 'Monday, Wednesday and Friday'.
+  static String _joinDays(List<String> days) => days.length <= 1
+      ? days.join()
+      : '${days.sublist(0, days.length - 1).join(', ')} and ${days.last}';
+
+  /// Eyebrow of the optional extras card, from how often they are offered.
+  static String _optionalExtrasEyebrow(List<GuideExercise> extras) {
+    final dayCount = GuideCatalog.days.length;
+    final counts = [for (final e in extras) e.optionalDayNames.length];
+    if (counts.every((n) => n == dayCount)) return 'EVERY DAY';
+    if (counts.every((n) => n * 2 > dayCount)) return 'MOST DAYS';
+    return 'SOME DAYS';
+  }
+
   @override
   Widget build(BuildContext context) {
     final optionalExtras = [
       for (final exercise in GuideCatalog.exercises)
-        if (exercise.prescriptions.any((p) => p.exercise.isOptional)) exercise,
+        if (exercise.optionalDayNames.isNotEmpty) exercise,
     ];
 
     return Scaffold(
@@ -125,9 +153,11 @@ class GuideScreen extends StatelessWidget {
                 ),
               if (optionalExtras.isNotEmpty)
                 _ExerciseListCard(
-                  eyebrow: 'EVERY DAY',
+                  key: const ValueKey('guide_optional_extras'),
+                  eyebrow: _optionalExtrasEyebrow(optionalExtras),
                   title: 'Optional extras',
                   rows: optionalExtras,
+                  rowNote: optionalDaysNote,
                   onOpen: (name) =>
                       _open(context, ExerciseGuideDetailScreen(exerciseName: name)),
                 ),
@@ -252,11 +282,13 @@ class _MuscleGroupTile extends StatelessWidget {
 
 class _ExerciseListCard extends StatelessWidget {
   const _ExerciseListCard({
+    super.key,
     required this.eyebrow,
     required this.title,
     required this.rows,
     required this.onOpen,
     this.day,
+    this.rowNote,
   });
 
   final String eyebrow;
@@ -267,6 +299,9 @@ class _ExerciseListCard extends StatelessWidget {
   /// When set, sets / reps / intensity are shown as prescribed on this day;
   /// otherwise the optional prescription is shown.
   final DailyWorkout? day;
+
+  /// Optional extra line under each row (e.g. the days it is offered).
+  final String Function(GuideExercise exercise)? rowNote;
 
   @override
   Widget build(BuildContext context) {
@@ -289,6 +324,7 @@ class _ExerciseListCard extends StatelessWidget {
                       .firstWhere((p) => p.exercise.isOptional)
                       .exercise
                   : day!.exercises.firstWhere((e) => e.name == exercise.name),
+              note: rowNote?.call(exercise),
               onTap: () => onOpen(exercise.name),
             ),
         ],
@@ -302,11 +338,13 @@ class _ExerciseRow extends StatelessWidget {
     required this.exercise,
     required this.scheduled,
     required this.onTap,
+    this.note,
   });
 
   final GuideExercise exercise;
   final Exercise scheduled;
   final VoidCallback onTap;
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -333,6 +371,15 @@ class _ExerciseRow extends StatelessWidget {
                     ].join('  ·  '),
                     style: AppTypography.bodySmall,
                   ),
+                  if (note != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      note!,
+                      style: AppTypography.labelSmall.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

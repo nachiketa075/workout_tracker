@@ -5,7 +5,6 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/premium_card.dart';
 import '../../../../core/widgets/section_header.dart';
-import '../../../workouts/domain/models/exercise.dart';
 
 /// Back button styled like the app's other detail screens.
 class GuideBackButton extends StatelessWidget {
@@ -173,11 +172,4 @@ class MuscleMapKey extends StatelessWidget {
       ],
     );
   }
-}
-
-/// '3 Sets × 6–10 Reps' (or an empty string when no prescription is set).
-String prescriptionLabel(Exercise exercise) {
-  if (!exercise.hasPrescription) return '';
-  final sets = exercise.sets!;
-  return '$sets ${sets == 1 ? 'Set' : 'Sets'} × ${exercise.reps} Reps';
 }

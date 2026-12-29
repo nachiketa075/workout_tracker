@@ -6,6 +6,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/mobile_page_container.dart';
 import '../../../../core/widgets/screen_top_header.dart';
 import '../../../../core/widgets/status_chip.dart';
+import '../../../workouts/presentation/prescription_label.dart';
 import '../../../workouts/presentation/widgets/intensity_chip.dart';
 import '../../data/exercise_guide_content.dart';
 import '../../data/muscle_atlas.dart';
@@ -203,9 +204,7 @@ class _PrescriptionRow extends StatelessWidget {
           children: [
             if (exercise.hasPrescription)
               Text(
-                exercise.isOptional
-                    ? 'Suggested: ${prescriptionLabel(exercise)}'
-                    : prescriptionLabel(exercise),
+                prescriptionLabel(exercise),
                 style: AppTypography.labelMedium.copyWith(
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),

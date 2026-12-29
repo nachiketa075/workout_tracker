@@ -93,7 +93,8 @@ void main() {
             in GuideCatalog.exercisesFor(MuscleGroupId.quadriceps))
           e.name: involvement,
       };
-      expect(quads['Leg Extension'], Involvement.primary);
+      expect(quads['Bodyweight Squats'], Involvement.primary);
+      expect(quads['Walking Lunges'], Involvement.primary);
       expect(quads['Leg Press'], Involvement.primary);
       expect(quads['Barbell Back Squat'], Involvement.primary);
       expect(quads['Deadlift'], Involvement.secondary);
@@ -104,6 +105,7 @@ void main() {
           e.name: involvement,
       };
       expect(chest['Incline Dumbbell Press'], Involvement.primary);
+      expect(chest['Weighted Dips'], Involvement.primary);
       expect(chest['Push-Ups'], Involvement.primary);
       expect(chest.containsKey('Lat Pulldown'), isFalse);
     });
@@ -112,7 +114,13 @@ void main() {
       expect(
         GuideCatalog.exercisesWithIntensity(ExerciseIntensity.heavy)
             .map((e) => e.name),
-        ['Deadlift', 'Incline Dumbbell Press', 'Barbell Back Squat'],
+        [
+          'Deadlift',
+          'Incline Dumbbell Press',
+          'Flat Bench Press',
+          'Weighted Dips',
+          'Barbell Back Squat',
+        ],
       );
       final light = GuideCatalog.exercisesWithIntensity(ExerciseIntensity.light)
           .map((e) => e.name);
@@ -120,52 +128,72 @@ void main() {
         light,
         containsAll([
           'Dumbbell Lateral Raise',
-          'Pec Deck Fly',
-          'Reverse Pec Deck',
+          'Dumbbell Rear Delt Fly',
           'Wrist Curl',
           'Reverse Wrist Curl',
+          'Plank',
+          'Crunches',
         ]),
       );
     });
 
-    test('Push-Ups and Pull-Ups are listed as optional extras only', () {
-      for (final (name, sets, reps) in [
-        ('Push-Ups', 1, '10–15'),
-        ('Pull-Ups', 1, '3–5'),
+    test('Push-Ups and Pull-Ups: compulsory on one day, optional on the rest',
+        () {
+      for (final (name, compulsoryDay, compulsory, optional) in [
+        ('Push-Ups', 'Saturday', (2, '10–20'), (1, '10–15')),
+        ('Pull-Ups', 'Monday', (4, '6–10'), (1, '3–5')),
       ]) {
-        final extra = GuideCatalog.exerciseNamed(name)!;
-        final prescription = extra.prescriptions.single;
-        expect(prescription.exercise.isOptional, isTrue, reason: name);
-        expect(prescription.dayNames, [
-          'Monday',
-          'Tuesday',
-          'Wednesday',
-          'Thursday',
-          'Friday',
-          'Saturday',
-          'Sunday',
-        ], reason: name);
-        expect((prescription.exercise.sets, prescription.exercise.reps),
-            (sets, reps),
-            reason: name);
+        final exercise = GuideCatalog.exerciseNamed(name)!;
+        expect(exercise.compulsoryDayNames, [compulsoryDay], reason: name);
+        expect(
+          exercise.optionalDayNames,
+          [
+            for (final day in WorkoutSchedule.weeklySchedule)
+              if (day.dayName != compulsoryDay) day.dayName,
+          ],
+          reason: name,
+        );
+        final byOptional = {
+          for (final p in exercise.prescriptions)
+            p.exercise.isOptional: (p.exercise.sets, p.exercise.reps),
+        };
+        expect(byOptional, {false: compulsory, true: optional}, reason: name);
       }
     });
 
-    test('Lat Pulldown is one exercise scheduled on Monday and Friday', () {
-      final pulldown = GuideCatalog.exerciseNamed('Lat Pulldown')!;
-      final prescription = pulldown.prescriptions.single;
-      expect(prescription.dayNames, ['Monday', 'Friday']);
-      expect((prescription.exercise.sets, prescription.exercise.reps),
-          (3, '8–12'));
+    test('Flat Bench Press is one exercise with a Tuesday and a Saturday '
+        'prescription', () {
+      final bench = GuideCatalog.exerciseNamed('Flat Bench Press')!;
+      expect(
+        [
+          for (final p in bench.prescriptions)
+            (
+              p.dayNames.join(', '),
+              p.exercise.sets,
+              p.exercise.reps,
+              p.exercise.intensity,
+            ),
+        ],
+        [
+          ('Tuesday', 3, '8–10', ExerciseIntensity.moderate),
+          ('Saturday', 4, '6–8', ExerciseIntensity.heavy),
+        ],
+      );
     });
 
-    test('the Guide lists no abs exercise', () {
-      for (final exercise in GuideCatalog.exercises) {
-        expect(exercise.primaryGroups, isNot(contains(MuscleGroupId.absCore)),
-            reason: exercise.name);
-      }
-      expect(GuideCatalog.exercisesFor(MuscleGroupId.absCore)
-          .where((e) => e.$2 == Involvement.primary), isEmpty);
+    test('abs and core work comes from the plan', () {
+      final core = {
+        for (final (e, involvement)
+            in GuideCatalog.exercisesFor(MuscleGroupId.absCore))
+          e.name: involvement,
+      };
+      expect(core, {
+        'Plank': Involvement.primary,
+        'Lying Leg Raise': Involvement.primary,
+        'Crunches': Involvement.primary,
+        'Side Plank': Involvement.primary,
+        'Hanging Knee Raise': Involvement.primary,
+      });
     });
   });
 
@@ -202,6 +230,73 @@ void main() {
       expect(find.text('Optional extras'), findsOneWidget);
       expect(find.text('Leg Press'), findsOneWidget);
       expect(find.text('Incline Smith Machine Press'), findsNothing);
+      expect(find.text('Preacher Curl'), findsNothing);
+    });
+
+    testWidgets(
+        'optional extras card says which days each extra is optional',
+        (tester) async {
+      await _setSize(tester, const Size(320, 640));
+      await tester.pumpWidget(_wrap(const GuideScreen()));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final extras = find.byKey(const ValueKey('guide_optional_extras'));
+      Finder inExtras(String text) =>
+          find.descendant(of: extras, matching: find.text(text));
+      // Neither extra is optional on all seven days any more.
+      expect(find.text('EVERY DAY'), findsNothing);
+      expect(inExtras('MOST DAYS'), findsOneWidget);
+      expect(inExtras('Push-Ups'), findsOneWidget);
+      expect(inExtras('Pull-Ups'), findsOneWidget);
+      expect(
+        inExtras('Every day except Saturday, where it’s part of the workout'),
+        findsOneWidget,
+      );
+      expect(
+        inExtras('Every day except Monday, where it’s part of the workout'),
+        findsOneWidget,
+      );
+      // Each also appears once more: in its own day's card.
+      expect(find.text('Push-Ups'), findsNWidgets(2));
+      expect(find.text('Pull-Ups'), findsNWidgets(2));
+
+      final pushUps = GuideCatalog.exerciseNamed('Push-Ups')!;
+      expect(GuideScreen.optionalDaysNote(pushUps),
+          'Every day except Saturday, where it’s part of the workout');
+    });
+
+    testWidgets('timed exercises show seconds, not "Reps"', (tester) async {
+      await _setSize(tester, const Size(320, 640));
+      for (final (name, label) in [
+        ('Plank', '3 Sets × 30 sec'),
+        ('Side Plank', '2 Sets × 20 sec'),
+      ]) {
+        await tester.pumpWidget(
+          _wrap(ExerciseGuideDetailScreen(exerciseName: name)),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(label), findsOneWidget, reason: name);
+        expect(find.textContaining('sec Reps'), findsNothing, reason: name);
+      }
+    });
+
+    testWidgets('Pull-Ups detail shows the Monday and the optional prescription',
+        (tester) async {
+      await _setSize(tester, const Size(320, 640));
+      await tester.pumpWidget(
+        _wrap(const ExerciseGuideDetailScreen(exerciseName: 'Pull-Ups')),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Monday'), findsOneWidget);
+      expect(find.text('4 Sets × 6–10 Reps'), findsOneWidget);
+      expect(
+        find.text('Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday'),
+        findsOneWidget,
+      );
+      expect(find.text('Suggested: 1 Set × 3–5 Reps'), findsOneWidget);
+      expect(find.text('OPTIONAL'), findsOneWidget);
     });
 
     testWidgets('exercise detail shows targets from the plan', (tester) async {
@@ -285,8 +380,8 @@ void main() {
       expect(map().primary, {MuscleRegion.vastusLateralis});
       expect(map().secondary, contains(MuscleRegion.rectusFemoris));
 
-      await tester.scrollUntilVisible(find.text('Leg Extension'), 200);
-      expect(find.text('Leg Extension'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Bodyweight Squats'), 200);
+      expect(find.text('Bodyweight Squats'), findsOneWidget);
       expect(find.text('PRIMARY'), findsWidgets);
     });
 

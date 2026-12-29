@@ -40,7 +40,7 @@ void main() {
 
       expect(find.text('Back + Forearms'), findsOneWidget);
       // Optional extras are not listed until they are added.
-      expect(find.text('6 exercises'), findsOneWidget);
+      expect(find.text('7 exercises'), findsOneWidget);
       expect(find.textContaining('Monday'), findsOneWidget);
 
       // Deadlift is the first card.
@@ -54,31 +54,70 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('3 Sets × 3–5 Reps'), findsOneWidget);
+      expect(find.text('3 Sets × 5 Reps'), findsOneWidget);
       expect(
         find.text('Technique-focused. Go heavy only after medical clearance.'),
         findsOneWidget,
       );
 
-      expect(find.text('Lat Pulldown'), findsOneWidget);
-      expect(find.text('Dumbbell Row / Seated Cable Row'), findsOneWidget);
-      expect(find.text('Chest-Supported Dumbbell Row'), findsNothing);
-      expect(find.text('Seated Row'), findsNothing);
-      expect(find.text('Straight-Arm Pulldown'), findsOneWidget);
-      expect(find.text('Wrist Curl'), findsOneWidget);
-      expect(find.text('Reverse Wrist Curl'), findsOneWidget);
-
-      // Daily optional extras are offered as "add" buttons, not as cards.
-      expect(find.text('OPTIONAL'), findsNothing);
-      expect(find.text('Suggested: 1 Set × 10–15 Reps'), findsNothing);
-      expect(find.byKey(const ValueKey('add_extra_Push-Ups')), findsOneWidget);
-      expect(find.byKey(const ValueKey('add_extra_Pull-Ups')), findsOneWidget);
       expect(
         tester
             .widgetList<ExerciseCard>(find.byType(ExerciseCard))
             .map((c) => c.exercise.name),
-        isNot(anyOf(contains('Push-Ups'), contains('Pull-Ups'))),
+        [
+          'Deadlift',
+          'Pull-Ups',
+          'Dumbbell Row / Seated Cable Row',
+          'Lat Pulldown',
+          'Wrist Curl',
+          'Reverse Wrist Curl',
+          'Plank',
+        ],
       );
+      expect(find.text('Chest-Supported Dumbbell Row'), findsNothing);
+      expect(find.text('Seated Row'), findsNothing);
+      expect(find.text('Straight-Arm Pulldown'), findsNothing);
+
+      // Pull-Ups are part of Monday's workout.
+      expect(find.text('4 Sets × 6–10 Reps'), findsOneWidget);
+      // The plank is timed: its "reps" are seconds.
+      expect(find.text('3 Sets × 30 sec'), findsOneWidget);
+      expect(find.textContaining('sec Reps'), findsNothing);
+
+      // Push-Ups stay an optional extra, offered as an "add" button.
+      expect(find.text('OPTIONAL'), findsNothing);
+      expect(find.text('Suggested: 1 Set × 10–15 Reps'), findsNothing);
+      expect(find.byKey(const ValueKey('add_extra_Push-Ups')), findsOneWidget);
+      expect(find.byKey(const ValueKey('add_extra_Pull-Ups')), findsNothing);
+    });
+
+    testWidgets('Saturday lists Push-Ups as part of the workout',
+        (WidgetTester tester) async {
+      final saturday = DateTime(2026, 11, 14);
+      await tester.pumpWidget(createTestSubject(selectedDate: saturday));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Chest + Shoulders'), findsOneWidget);
+      expect(find.text('7 exercises'), findsOneWidget);
+      expect(
+        tester
+            .widgetList<ExerciseCard>(find.byType(ExerciseCard))
+            .map((c) => c.exercise.name),
+        [
+          'Flat Bench Press',
+          'Incline Bench Press',
+          'Push-Ups',
+          'Dumbbell Shoulder Press',
+          'Dumbbell Lateral Raise',
+          'Walking Lunges',
+          'Crunches',
+        ],
+      );
+      expect(find.text('2 Sets × 10–20 Reps'), findsOneWidget);
+      expect(find.text('Stop 1–2 reps before failure.'), findsOneWidget);
+      expect(find.text('OPTIONAL'), findsNothing);
+      expect(find.byKey(const ValueKey('add_extra_Push-Ups')), findsNothing);
+      expect(find.byKey(const ValueKey('add_extra_Pull-Ups')), findsOneWidget);
     });
 
     testWidgets(
@@ -93,10 +132,16 @@ void main() {
       expect(find.text('Incline Dumbbell Press'), findsOneWidget);
       expect(find.text('Incline Smith Machine Press'), findsNothing);
       expect(find.text('Flat Bench Press'), findsOneWidget);
+      expect(find.text('Weighted Dips'), findsOneWidget);
+      expect(find.text('Lying Leg Raise'), findsOneWidget);
 
-      expect(find.text('3 Sets × 6–10 Reps'), findsOneWidget);
-      expect(find.text('2 Sets × 8–12 Reps'), findsOneWidget);
-      expect(find.text('3 Sets × 12–20 Reps'), findsOneWidget);
+      // Incline Dumbbell Press and Weighted Dips.
+      expect(find.text('3 Sets × 6–10 Reps'), findsNWidgets(2));
+      // Flat Bench Press and Dumbbell Shoulder Press.
+      expect(find.text('3 Sets × 8–10 Reps'), findsNWidgets(2));
+      expect(find.text('3 Sets × 12–15 Reps'), findsOneWidget);
+      expect(find.text('3 Sets × 10–12 Reps'), findsOneWidget);
+      expect(find.text('Not to failure.'), findsOneWidget);
       expect(
         find.text(
           'PRIMARY: Upper Chest (Clavicular Head of Pectoralis Major)',
@@ -104,10 +149,10 @@ void main() {
         findsOneWidget,
       );
 
-      // Intensity tags: 1 heavy, 3 moderate, 2 light (optional extras are
+      // Intensity tags: 2 heavy, 2 moderate, 2 light (optional extras are
       // not listed until added).
-      expect(find.text('HEAVY'), findsOneWidget);
-      expect(find.text('MODERATE'), findsNWidgets(3));
+      expect(find.text('HEAVY'), findsNWidgets(2));
+      expect(find.text('MODERATE'), findsNWidgets(2));
       expect(find.text('LIGHT'), findsNWidgets(2));
       expect(
         find.text('SECONDARY: Anterior Deltoids (Front Delts), Triceps'),
@@ -369,9 +414,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Biceps + Triceps'), findsOneWidget);
       expect(find.text('Week A – Triceps first'), findsOneWidget);
-      expect(top('Triceps Pushdown'), lessThan(top('Preacher Curl')));
-      expect(top('Lying Dumbbell Triceps Extension'),
-          lessThan(top('Preacher Curl')));
+      expect(find.text('5 exercises'), findsOneWidget);
+      expect(top('Triceps Pushdown'), lessThan(top('Barbell Curl')));
+      expect(top('Overhead Dumbbell Triceps Extension'),
+          lessThan(top('Barbell Curl')));
+      expect(top('Hammer Curl'), lessThan(top('Crunches')),
+          reason: 'Crunches come last in Week A');
 
       // 2026-11-25 is in ISO week 48 (even): Week B, biceps first.
       await tester.pumpWidget(
@@ -379,7 +427,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Week B – Biceps first'), findsOneWidget);
       expect(top('Hammer Curl'), lessThan(top('Triceps Pushdown')));
-      expect(top('Preacher Curl'), lessThan(top('Triceps Pushdown')));
+      expect(top('Barbell Curl'), lessThan(top('Triceps Pushdown')));
+      expect(top('Overhead Dumbbell Triceps Extension'),
+          lessThan(top('Crunches')),
+          reason: 'Crunches come last in Week B');
 
       // Other days have a fixed order and no label.
       await tester.pumpWidget(
@@ -453,7 +504,7 @@ void main() {
         await logSet(tester, '15');
 
         expect(listed(tester).last, 'Push-Ups');
-        expect(find.text('6 exercises'), findsOneWidget);
+        expect(find.text('7 exercises'), findsOneWidget);
         expect(find.byKey(const ValueKey('add_extra_Push-Ups')), findsNothing);
         expect(
             find.byKey(const ValueKey('add_extra_Pull-Ups')), findsOneWidget);
@@ -468,19 +519,21 @@ void main() {
         expect(session.exerciseSets['Push-Ups']!.single.reps, 15);
       });
 
-      testWidgets('Friday lists only its four back exercises, both extras free',
+      testWidgets('Friday lists only its six exercises, both extras free',
           (WidgetTester tester) async {
         await tester.pumpWidget(
             createTestSubject(selectedDate: DateTime(2026, 11, 13)));
         await tester.pumpAndSettle();
         expect(find.text('Back + Rear Delts'), findsOneWidget);
         expect(listed(tester), [
-          'Lat Pulldown',
           'T-Bar Row',
-          'Reverse Pec Deck',
+          'Chin-Ups',
+          'Seated Cable Row',
+          'Dumbbell Rear Delt Fly',
           'Dumbbell Shrugs',
+          'Hanging Knee Raise',
         ]);
-        expect(find.text('4 exercises'), findsOneWidget);
+        expect(find.text('6 exercises'), findsOneWidget);
         expect(find.byKey(const ValueKey('add_extra_Push-Ups')), findsOneWidget);
         expect(find.byKey(const ValueKey('add_extra_Pull-Ups')), findsOneWidget);
       });
@@ -538,7 +591,7 @@ void main() {
         await completeWorkout(tester);
 
         expect(
-          find.textContaining('Saved "Back + Forearms" · 1 set · 1/6 exercises'),
+          find.textContaining('Saved "Back + Forearms" · 1 set · 1/7 exercises'),
           findsOneWidget,
         );
         final session =
